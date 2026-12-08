@@ -47,3 +47,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   owner-only file per private key, named after its key ID. An ML-DSA key is stored as its 32-byte
   seed and a P-384 key as its 48-byte raw scalar. Different material under an ID that is already
   stored is refused. The files are not encrypted.
+- Package trait `BackportedMLDSA`, off by default. With it, and with a root package that resolves
+  swift-crypto through a mirror to a build that has `_MLDSA87` and `_MLDSA65` in `CryptoExtras`
+  (version 5.2.100 or later of the maintained fork), ML-DSA-87 signing and ML-DSA-87 and ML-DSA-65
+  verification work on Apple operating systems before 26. On version 26 and later, and on Linux,
+  the platform's own ML-DSA is still used. Seeds, public keys, key IDs and signatures are the same
+  bytes on both, and a value signed by one verifies under the other. Without the trait nothing
+  changes: the package resolves against released swift-crypto, links `Crypto` only, and reports
+  ML-DSA as unavailable on those systems. With the trait against released swift-crypto the
+  package still builds, documentation included, and still reports ML-DSA as unavailable there:
+  the backport is compiled in only when the resolved swift-crypto is 5.2.100 or later. There is no fallback to ES384 in either case. The README
+  and the `BackportedMLDSA` article say what a root package does to turn it on and off.
+- `scripts/test-backported-mldsa.sh`: runs the tests with the trait behind a mirror that exists
+  only for the run. The repository commits no mirror.
+- Tests: the 25 NIST ML-DSA-87 key-generation vectors (by public key digest) and a subset of the
+  Wycheproof ML-DSA-87 and ML-DSA-65 verify vectors, bundled with their source named, run through
+  the seam for every ML-DSA implementation the process has; the complete files run from the
+  swift-crypto checkout when `SWIFTSIGNING_VECTOR_DIRECTORY` names it. The two implementations
+  are checked against each other where both exist, and against values signed on other operating
+  systems.
+
+### Changed
+- `.gitignore` ignores `.swiftpm/configuration/mirrors.json`, so a local mirror is not committed
+  by accident.

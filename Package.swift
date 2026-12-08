@@ -33,6 +33,15 @@ let package = Package(
             targets: ["SwiftSigningFileKeys"]
         ),
     ],
+    // Off by default, and it must stay off by default: released swift-crypto has no `_MLDSA87`,
+    // so the trait does something only where the root package resolves swift-crypto to a build
+    // that has it. See the README, "ML-DSA on Apple operating systems before 26".
+    traits: [
+        .trait(
+            name: "BackportedMLDSA",
+            description: "ML-DSA on Apple operating systems before 26, from _MLDSA87 and _MLDSA65 in swift-crypto's CryptoExtras."
+        ),
+    ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.3"),
         // 5.2.0 is the first release with ML-DSA in the `Crypto` product.
@@ -55,6 +64,12 @@ let package = Package(
             dependencies: [
                 "SwiftSigning",
                 .product(name: "Crypto", package: "swift-crypto"),
+                // Linked only with the trait, so that a default build is exactly what it was.
+                .product(
+                    name: "CryptoExtras",
+                    package: "swift-crypto",
+                    condition: .when(traits: ["BackportedMLDSA"])
+                ),
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
@@ -63,6 +78,8 @@ let package = Package(
         .testTarget(
             name: "SwiftSigningCryptoTests",
             dependencies: ["SwiftSigning", "SwiftSigningCrypto"],
+            // Subsets of the NIST and Wycheproof ML-DSA vectors, and values signed on other machines.
+            resources: [.copy("ReferenceVectors")],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]

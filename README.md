@@ -12,7 +12,7 @@ version are data, and changing any of them is a change in one place.
 | Target | Contents | Depends on |
 |---|---|---|
 | `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
-| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing` | `SwiftSigning`, swift-crypto 5.2.0 or later |
+| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing` | `SwiftSigning`, swift-crypto 5.2.0 or later (`Crypto`; `CryptoExtras` only with the `BackportedMLDSA` trait) |
 | `SwiftSigningTestKit` | For consumers' tests: `FixedClock`, and `InsecureTestSigner` / `InsecureTestVerifier`, a deterministic stand-in pair that is not a signature scheme | `SwiftSigning` |
 | `SwiftSigningFileKeys` | `FileKeyStore`: one owner-only file per private key (ML-DSA as its 32-byte seed, P-384 as its 48-byte raw scalar). No encryption. | `SwiftSigning`, SwiftSecureFileStore 1.0.0 or later |
 
@@ -93,24 +93,160 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 
 ## Platforms and ML-DSA
 
-ML-DSA comes from swift-crypto: CryptoKit on Apple operating systems from version 26, and
-swift-crypto's own implementation on Linux. On an Apple operating system before 26,
-`MLDSA87Signer` and ML-DSA verification throw `SigningError.algorithmUnavailableOnThisPlatform`.
-Nothing falls back to ES384 silently.
+| Where | ML-DSA comes from |
+|---|---|
+| Apple operating systems from 26 | CryptoKit, through swift-crypto's `Crypto` |
+| Linux | swift-crypto's own implementation, in `Crypto` |
+| Apple operating systems before 26 | Nothing by default: `MLDSA87Signer` and ML-DSA verification throw `SigningError.algorithmUnavailableOnThisPlatform`. With the `BackportedMLDSA` trait: `_MLDSA87` and `_MLDSA65` in swift-crypto's `CryptoExtras` |
+
+Nothing falls back to ES384, with or without the trait.
+
+## ML-DSA on Apple operating systems before 26
+
+Released swift-crypto has no ML-DSA for these systems. A maintained fork of it does
+(`_MLDSA87` and `_MLDSA65` in `CryptoExtras`), and this package can use that through an opt-in
+package trait. By default the trait is off and the package resolves, builds and behaves exactly
+as the table above says for released swift-crypto.
+
+### Turning it on
+
+Do all three in the **root** package: the app, server or tool that is built. SwiftPM reads
+mirrors from the root package only, so no library can do this on a consumer's behalf.
+
+1. **The mirror.** Set it and commit the file it writes, `.swiftpm/configuration/mirrors.json`:
+
+   ```bash
+   swift package config set-mirror \
+     --original https://github.com/apple/swift-crypto.git \
+     --mirror https://github.com/jpurnell/swift-crypto.git
+   ```
+
+2. **The trait.** Enable it where the root package names this package (manifest tools version
+   6.1 or later):
+
+   ```swift
+   // swift-tools-version: 6.2
+   import PackageDescription
+
+   let package = Package(
+       name: "Server",
+       platforms: [.macOS(.v14)],
+       dependencies: [
+           // No version is tagged yet; use a version requirement once one is.
+           .package(
+               url: "https://github.com/jpurnell/SwiftSigning.git",
+               branch: "main",
+               traits: ["BackportedMLDSA"]
+           ),
+       ],
+       targets: [
+           .executableTarget(
+               name: "Server",
+               dependencies: [.product(name: "SwiftSigningCrypto", package: "SwiftSigning")]
+           ),
+       ]
+   )
+   ```
+
+   A root package that reaches SwiftSigning only through another library adds that line as a
+   direct dependency of its own: a trait asked for anywhere in the graph is on for the whole
+   build, and one that nobody asks for is off without any message. `swift build --traits` does
+   not do it; that flag sets the traits of the root package, not of its dependencies.
+
+3. **The version.** Move swift-crypto to `5.2.100` or later, which only the fork has, and commit
+   `Package.resolved`:
+
+   ```bash
+   swift package update swift-crypto
+   ```
+
+   `Package.resolved` will name Apple's URL at the fork's revision; that is how a mirror is
+   recorded. If the root package uses swift-crypto in a target of its own, also write the
+   requirement down, so that a build without the mirror fails at resolution and says why:
+
+   ```swift
+   import PackageDescription
+
+   let swiftCrypto: Package.Dependency = .package(
+       url: "https://github.com/apple/swift-crypto.git",
+       "5.2.100"..<"5.3.0"
+   )
+   ```
+
+   Do not add that line to a root package that has no use for swift-crypto itself: SwiftPM warns
+   about a dependency no target uses.
+
+**Check that it took.** The trait compiles the backport in only if the swift-crypto that
+resolved is version `5.2.100` or later. With the trait but without the mirror, or with a
+`Package.resolved` still pinned to a release, the package builds, and ML-DSA on an Apple operating
+system before 26 is still unavailable: an error at the first signature, not at build time. So
+look at `Package.resolved` after step 3, and keep a test in the root package that signs and
+verifies with `MLDSA87Signer` on the oldest operating system it deploys to.
+
+### What it changes
+
+- On an Apple operating system before 26: ML-DSA-87 signing, and ML-DSA-87 and ML-DSA-65
+  verification, work.
+- On an Apple operating system from 26, and on Linux: nothing. The platform's own ML-DSA is
+  still used. It is the implementation the system's vendor maintains and updates, and keeping to
+  it means the fork is relied on only where there is no alternative.
+- The same seed gives the same public key and key ID on both, and a `SignedValue` made by one
+  verifies under the other: the encodings are FIPS 204's, not either implementation's.
+
+### Turning it off
+
+If swift-crypto itself releases `_MLDSA87` and `_MLDSA65`, leaving the fork is configuration only:
+
+1. `swift package config unset-mirror --original https://github.com/apple/swift-crypto.git`,
+   and commit the change to `.swiftpm/configuration/mirrors.json`.
+2. If the root package wrote a swift-crypto requirement, change it to the release that has the types.
+3. `swift package update swift-crypto`, commit `Package.resolved`, and check that the revision is Apple's.
+
+Keep the trait: it selects the `CryptoExtras` types, wherever they come from. If the released
+API differs from the fork's, one file of `SwiftSigningCrypto` changes and a new version of this
+package carries it. To give up ML-DSA before 26 altogether, remove the trait and the mirror.
+Seeds, public keys, key IDs and signatures are unaffected in every case.
+
+### Xcode
+
+Xcode reads the same manifest and the same mirror file when it builds a package: `xcodebuild`
+(Xcode 27.2) on a root package set up as above resolved swift-crypto 5.2.100 and built with the
+trait. An app whose package dependencies are listed in an Xcode project, not in a
+`Package.swift`, has not been tried. A project has no manifest in which to write `traits:`, so
+the dependency on SwiftSigning would go in a local package that the app depends on.
 
 ## Known gaps
 
-- The tests check ML-DSA and ES384 against signatures made by another implementation (OpenSSL),
-  and against sign-then-verify round trips. The NIST and Wycheproof vector files have not yet
-  been run through the seam.
-- The tests have run on macOS only. Linux, and Apple operating systems before 26, are not yet
-  exercised.
+- The NIST key-generation vectors and a subset of the Wycheproof ML-DSA verify vectors run
+  through the seam on every test run; the complete Wycheproof files run when the tests are told
+  where the swift-crypto checkout is (see below). The RFC 6979 / NIST P-384 ECDSA vectors have
+  not been added.
+- Linux has not been built or tested.
 
 ## Building and testing
 
 ```bash
 swift build
 swift test
+```
+
+That is released swift-crypto and no trait. To run the tests with the backport as well:
+
+```bash
+scripts/test-backported-mldsa.sh
+```
+
+The script sets a mirror for the length of the run, builds with `--traits BackportedMLDSA` into
+`.build/backported-mldsa`, then removes the mirror and puts `Package.resolved` back. This
+repository does not commit a mirror: a committed one would change what every clone resolves, and
+the default must stay released swift-crypto. On an operating system that has ML-DSA of its own,
+that run checks the two implementations against each other.
+
+The complete NIST and Wycheproof ML-DSA files are in swift-crypto's checkout and are not copied
+here. The script points the tests at them; for a default run:
+
+```bash
+SWIFTSIGNING_VECTOR_DIRECTORY="$PWD/.build/checkouts/swift-crypto/Tests/CryptoExtrasVectors" swift test
 ```
 
 After cloning, run `./scripts/bootstrap.sh` once to enable the commit hooks.

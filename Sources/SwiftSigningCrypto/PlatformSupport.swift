@@ -1,21 +1,49 @@
-/// What the running platform provides. Passed in where it matters, so that the behaviour on a
-/// platform without ML-DSA can be tested on a platform that has it.
+/// Which ML-DSA implementation to use. Passed in where it matters, so that each branch can be
+/// tested on a machine where the running platform would have chosen another.
 struct PlatformSupport: Sendable, Equatable {
-    /// Whether swift-crypto has `MLDSA87` and `MLDSA65` here.
-    let hasMLDSA: Bool
+    /// Where ML-DSA comes from.
+    enum MLDSASource: Sendable, Equatable {
+        /// `MLDSA87` and `MLDSA65` in swift-crypto's `Crypto`: CryptoKit on Apple operating
+        /// systems from version 26, swift-crypto's own implementation elsewhere.
+        case native
+        /// `_MLDSA87` and `_MLDSA65` in swift-crypto's `CryptoExtras`, compiled in only with the
+        /// `BackportedMLDSA` package trait and a swift-crypto that has them.
+        case backported
+        /// Nowhere. ML-DSA operations throw; nothing is substituted.
+        case unavailable
+    }
+
+    /// The implementation asked for.
+    let mldsa: MLDSASource
+
+    /// Whether an implementation was asked for at all.
+    var hasMLDSA: Bool { mldsa != .unavailable }
+
+    /// The platform's own ML-DSA.
+    static let native = PlatformSupport(mldsa: .native)
+
+    /// The backported ML-DSA. In a build that does not carry it this behaves as ``unavailable``.
+    static let backported = PlatformSupport(mldsa: .backported)
 
     /// A platform without ML-DSA.
-    static let unavailable = PlatformSupport(hasMLDSA: false)
+    static let unavailable = PlatformSupport(mldsa: .unavailable)
 
-    /// The platform this process is running on.
+    /// Whether the platform's own ML-DSA can be used in this process.
+    static var nativeIsAvailable: Bool { NativeMLDSA.isAvailable }
+
+    /// Whether this build carries the backport: made with the trait, against a swift-crypto
+    /// that has the types.
+    static var backportIsBuilt: Bool { BackportedMLDSA.isBuilt }
+
+    /// What this process uses.
     ///
-    /// On Apple platforms swift-crypto re-exports CryptoKit, whose ML-DSA types begin at
-    /// version 26 of each operating system. Elsewhere swift-crypto carries its own, and this
-    /// check is always true.
+    /// Native wherever it exists, including in a build that carries the backport: the
+    /// operating system's implementation is the one its vendor maintains and updates, and
+    /// using it keeps the backport's reach to the systems that have nothing else. The backport
+    /// is chosen only on an Apple operating system before 26, and only if it was built.
     static var current: PlatformSupport {
-        if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) {
-            return PlatformSupport(hasMLDSA: true)
-        }
+        if nativeIsAvailable { return .native }
+        if backportIsBuilt { return .backported }
         return .unavailable
     }
 }

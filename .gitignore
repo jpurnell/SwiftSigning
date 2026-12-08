@@ -15,3 +15,5 @@ CLAUDE.local.md
 
 # Companion repository (private); see rules/project_companion_repo.md
 project
+# A mirror is local configuration; committing one would change what every clone resolves.
+.swiftpm/configuration/mirrors.json

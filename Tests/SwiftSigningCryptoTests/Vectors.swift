@@ -39,7 +39,7 @@ enum Vectors {
         return data
     }
 
-    enum VectorError: Error { case notBase64 }
+    enum VectorError: Error { case notBase64, notHex, missing(String) }
 
     /// The X9.63 uncompressed public key of `p384Scalar`.
     static let p384PublicKeyX963Base64 = """

@@ -19,9 +19,12 @@ signatures and checks.
 
 ML-DSA comes from swift-crypto: CryptoKit on Apple operating systems from version 26, and
 swift-crypto's own implementation on Linux. On an Apple operating system before 26, signing and
-verifying with ML-DSA throw `SigningError.algorithmUnavailableOnThisPlatform`. Nothing falls back
-to ES384; a caller that wants ES384 there has to ask for it and has to give it a removal date
-in the policy.
+verifying with ML-DSA throw `SigningError.algorithmUnavailableOnThisPlatform`, unless the package
+is built with the `BackportedMLDSA` trait against a swift-crypto that has `_MLDSA87`; see
+<doc:BackportedMLDSA>. Nothing falls back to ES384 in either case; a caller that wants ES384 has
+to ask for it and has to give it a removal date in the policy.
+
+Only this module imports `CryptoExtras`, and only one file of it names the backported types.
 
 ### Key encodings
 
@@ -32,6 +35,10 @@ the 32-byte seed (ML-DSA) and the 48-byte raw scalar (P-384).
 See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this implements.
 
 ## Topics
+
+### Platforms
+
+- <doc:BackportedMLDSA>
 
 ### Signing
 

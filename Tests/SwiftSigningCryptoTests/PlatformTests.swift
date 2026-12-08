@@ -6,14 +6,49 @@ import SwiftSigning
 /// Where ML-DSA is not available the seam says so. It never substitutes another algorithm.
 @Suite("Platform availability")
 struct PlatformTests {
-    @Test("The platform decision matches the operating system")
+    @Test("The platform decision: native where the OS has it, the backport only where it does not, else unavailable")
     func currentSupport() {
         if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) {
-            #expect(PlatformSupport.current.hasMLDSA)
+            // Native is preferred even in a build that carries the backport.
+            #expect(PlatformSupport.current == .native)
+            #expect(PlatformSupport.nativeIsAvailable)
+        } else if PlatformSupport.backportIsBuilt {
+            #expect(PlatformSupport.current == .backported)
+            #expect(!PlatformSupport.nativeIsAvailable)
         } else {
-            #expect(!PlatformSupport.current.hasMLDSA)
+            #expect(PlatformSupport.current == .unavailable)
+            #expect(!PlatformSupport.nativeIsAvailable)
         }
+        #expect(PlatformSupport.current.hasMLDSA == (PlatformSupport.nativeIsAvailable || PlatformSupport.backportIsBuilt))
+        #expect(PlatformSupport.native.hasMLDSA)
+        #expect(PlatformSupport.backported.hasMLDSA)
         #expect(!PlatformSupport.unavailable.hasMLDSA)
+    }
+
+    @Test("A build that does not carry the backport, asked for it, says unavailable: it is never another algorithm",
+          .enabled(if: !Support.hasBackport))
+    func backportNotBuilt() throws {
+        #expect(throws: SigningError.algorithmUnavailableOnThisPlatform(.mldsa87)) {
+            try MLDSA87Signer(seed: Vectors.mldsaSeed, support: .backported)
+        }
+        #expect(throws: SigningError.algorithmUnavailableOnThisPlatform(.mldsa87)) {
+            try MLDSA87Signer.generate(support: .backported)
+        }
+        let key = try Vectors.data(Vectors.mldsa65PublicKeyBase64)
+        let record = try PublicKeyRecord(keyID: KeyID.derived(algorithm: .mldsa65, encodedPublicKey: key), publicKey: key)
+        let value = SignedValue(algorithm: .mldsa65, keyID: record.keyID, signature: try Vectors.data(Vectors.mldsa65SignatureBase64))
+        let verifier = try KeyRingVerifier(keyRing: KeyRing([record]), support: .backported)
+        let policy = try VerificationPolicy(allowed: [.mldsa87, .mldsa65])
+        #expect(throws: SigningError.algorithmUnavailableOnThisPlatform(.mldsa65)) {
+            try verifier.verify(value, of: Vectors.message, context: try Support.context(), policy: policy, now: Support.now)
+        }
+    }
+
+    @Test("An operating system without ML-DSA asked for the native path says unavailable", .enabled(if: !Support.hasNative))
+    func nativeNotPresent() {
+        #expect(throws: SigningError.algorithmUnavailableOnThisPlatform(.mldsa87)) {
+            try MLDSA87Signer(seed: Vectors.mldsaSeed, support: .native)
+        }
     }
 
     @Test("Without ML-DSA, building a signer from a seed throws the unavailable error")

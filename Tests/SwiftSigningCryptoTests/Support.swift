@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import SwiftSigning
 @testable import SwiftSigningCrypto
 
@@ -25,6 +26,38 @@ enum Support {
         }.joined()
     }
 
-    /// Whether this platform has ML-DSA. The tests of the native path run only where it does.
+    /// Whether this process can sign and verify ML-DSA at all, by either implementation.
     static let hasMLDSA = PlatformSupport.current.hasMLDSA
+
+    /// Whether the operating system's own ML-DSA is usable here (always true off Apple platforms).
+    static let hasNative = PlatformSupport.nativeIsAvailable
+
+    /// Whether this build carries the backport: the `BackportedMLDSA` trait, and a swift-crypto that has the types.
+    static let hasBackport = PlatformSupport.backportIsBuilt
+
+    /// Every ML-DSA implementation this process can run. Empty on an older Apple OS without the trait.
+    static let mldsaPaths: [PlatformSupport] = (hasNative ? [.native] : []) + (hasBackport ? [.backported] : [])
+
+    static func hexData(_ hex: String) throws -> Data {
+        guard hex.utf8.count.isMultiple(of: 2) else { throw Vectors.VectorError.notHex }
+        var bytes = Data(capacity: hex.utf8.count / 2)
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { throw Vectors.VectorError.notHex }
+            bytes.append(byte)
+            index = next
+        }
+        return bytes
+    }
+}
+
+extension PlatformSupport: CustomTestStringConvertible {
+    public var testDescription: String {
+        switch mldsa {
+        case .native: "native"
+        case .backported: "backported"
+        case .unavailable: "unavailable"
+        }
+    }
 }

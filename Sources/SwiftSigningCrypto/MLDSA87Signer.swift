@@ -1,4 +1,3 @@
-import Crypto
 public import Foundation
 public import SwiftSigning
 
@@ -8,7 +7,10 @@ public import SwiftSigning
 ///
 /// ML-DSA comes from swift-crypto: CryptoKit on Apple operating systems from version 26, and
 /// swift-crypto's own implementation elsewhere. On an Apple operating system before 26 every
-/// initializer throws `SigningError.algorithmUnavailableOnThisPlatform(_:)`.
+/// initializer throws `SigningError.algorithmUnavailableOnThisPlatform(_:)`, unless the package
+/// was built with the `BackportedMLDSA` trait (see <doc:BackportedMLDSA>), in which case the key
+/// comes from swift-crypto's `CryptoExtras`. The seed, the public key, the key ID and the
+/// signature are the same bytes either way.
 /// Nothing falls back to another algorithm; choosing one is the caller's decision.
 ///
 /// ```swift
@@ -23,16 +25,13 @@ public import SwiftSigning
 ///                     policy: .postQuantumOnly, now: Date(timeIntervalSince1970: 1_798_761_600))
 /// ```
 public struct MLDSA87Signer: Signer, CustomStringConvertible, CustomDebugStringConvertible {
-    /// Makes an ML-DSA signature: message, context string.
-    private typealias Sign = @Sendable (_ message: Data, _ context: Data) throws -> Data
-
     /// The public half of the key, with its derived ID. Give this to verifiers.
     public let publicKey: PublicKeyRecord
 
     /// The 32-byte seed the key is generated from: the form a key store keeps. This is the secret.
     public let seed: Data
 
-    private let makeSignature: Sign
+    private let makeSignature: MLDSASigningKey.Sign
 
     /// The ID of the signing key.
     public var keyID: KeyID { publicKey.keyID }
@@ -66,32 +65,16 @@ public struct MLDSA87Signer: Signer, CustomStringConvertible, CustomDebugStringC
         try MLDSA87Signer(seedOrNew: nil, support: support)
     }
 
-    /// The one place that touches `MLDSA87`. A `nil` seed asks for a new random key.
+    /// A `nil` seed asks for a new random key. `MLDSAKeys` chooses the implementation.
     private init(seedOrNew seed: Data?, support: PlatformSupport) throws(SigningError) {
-        guard support.hasMLDSA else { throw SigningError.algorithmUnavailableOnThisPlatform(.mldsa87) }
-        guard #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) else {
-            throw SigningError.algorithmUnavailableOnThisPlatform(.mldsa87)
-        }
-        if let seed, seed.count != KeySizes.mldsaSeed { throw SigningError.keyMaterial(Self.notASeed) }
-        let key: MLDSA87.PrivateKey
-        do {
-            if let seed {
-                key = try MLDSA87.PrivateKey(seedRepresentation: seed, publicKey: nil)
-            } else {
-                key = try MLDSA87.PrivateKey()
-            }
-        } catch {
-            throw SigningError.keyMaterial(Self.notASeed)
-        }
-        self.seed = key.seedRepresentation
+        let key = try MLDSAKeys.signingKey(seed: seed, support: support)
+        self.seed = key.seed
         self.publicKey = try PublicKeyRecord(
-            keyID: KeyID.derived(algorithm: .mldsa87, encodedPublicKey: key.publicKey.rawRepresentation),
-            publicKey: key.publicKey.rawRepresentation
+            keyID: KeyID.derived(algorithm: .mldsa87, encodedPublicKey: key.publicKey),
+            publicKey: key.publicKey
         )
-        self.makeSignature = { message, context in try key.signature(for: message, context: context) }
+        self.makeSignature = key.sign
     }
-
-    private static let notASeed = "not a 32-byte ML-DSA seed"
 
     /// Signs a message for one context.
     ///
