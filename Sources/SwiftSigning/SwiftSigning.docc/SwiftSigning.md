@@ -19,6 +19,12 @@ What the seam fixes by construction:
 - A ``SigningContext`` is mandatory, so a signature made for one purpose does not verify for another.
 - The time is a parameter. Nothing here reads a clock.
 
+### Stability
+
+An encoded ``SignedValue`` is format version 1 and is pinned byte for byte by golden tests; a
+change to it would be a new format version. The Swift API is not yet fixed and may change before
+1.0.
+
 See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this implements.
 
 ## Topics

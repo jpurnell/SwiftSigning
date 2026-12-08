@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+The first release. The encoded `SignedValue` (format version 1), key ID derivation, the ES384
+framing and the stored key forms are fixed from here: a change to any of them would be a new format
+version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
+
 ### Added
 - `LICENSE`: the MIT licence.
 - The package scaffold: manifest (tools version 6.2; macOS 14, iOS 17, visionOS 1), commit hooks,
@@ -66,7 +72,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   swift-crypto checkout when `SWIFTSIGNING_VECTOR_DIRECTORY` names it. The two implementations
   are checked against each other where both exist, and against values signed on other operating
   systems.
-
-### Changed
 - `.gitignore` ignores `.swiftpm/configuration/mirrors.json`, so a local mirror is not committed
   by accident.
+
+### Not in this release
+- A verifier for `PS384` (it is named only), a signer for ML-DSA-65, the RFC 6979 / NIST P-384
+  vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
+- Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
+
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/jpurnell/SwiftSigning/releases/tag/0.1.0

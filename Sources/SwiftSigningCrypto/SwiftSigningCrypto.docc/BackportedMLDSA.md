@@ -5,7 +5,8 @@ How a root package turns on ML-DSA where the operating system has none, and how 
 ## Overview
 
 On Apple operating systems from version 26, and on Linux, ML-DSA comes from the `Crypto` product
-of swift-crypto and nothing on this page is needed. On an Apple operating system before 26,
+of swift-crypto and nothing on this page is needed. (The Linux half of that sentence is the
+design; the package has not been built or tested on Linux.) On an Apple operating system before 26,
 ``MLDSA87Signer`` and ML-DSA verification throw
 `SigningError.algorithmUnavailableOnThisPlatform`.
 
@@ -42,10 +43,9 @@ this for its consumers.
        name: "Server",
        platforms: [.macOS(.v14)],
        dependencies: [
-           // No version is tagged yet; use a version requirement once one is.
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               branch: "main",
+               from: "0.1.0",
                traits: ["BackportedMLDSA"]
            ),
        ],

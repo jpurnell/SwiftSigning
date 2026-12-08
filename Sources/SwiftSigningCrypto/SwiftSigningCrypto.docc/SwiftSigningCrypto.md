@@ -18,7 +18,8 @@ signatures and checks.
 ### Platforms
 
 ML-DSA comes from swift-crypto: CryptoKit on Apple operating systems from version 26, and
-swift-crypto's own implementation on Linux. On an Apple operating system before 26, signing and
+swift-crypto's own implementation on Linux (by design: the package has not been built or tested
+on Linux). On an Apple operating system before 26, signing and
 verifying with ML-DSA throw `SigningError.algorithmUnavailableOnThisPlatform`, unless the package
 is built with the `BackportedMLDSA` trait against a swift-crypto that has `_MLDSA87`; see
 <doc:BackportedMLDSA>. Nothing falls back to ES384 in either case; a caller that wants ES384 has

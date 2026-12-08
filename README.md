@@ -3,9 +3,44 @@
 One small package to sign and verify through, so that the algorithm, the key and the format
 version are data, and changing any of them is a change in one place.
 
-**Status: unreleased, in development.** No version is tagged and the API may change.
+**Status: 0.1.0, the first release.** See [Stability](#stability) for what is and is not promised
+before 1.0, and [Known gaps](#known-gaps) for what is not here yet.
 
-**Platforms:** macOS 14, iOS 17 and visionOS 1 are declared. The sources are written for Linux as well, but have not been built there yet.
+## Requirements
+
+- Swift 6.2 or later (the manifest's tools version), Swift 6 language mode.
+- macOS 14, iOS 17 or visionOS 1, the platforms the manifest declares.
+- The tests have run on macOS 27 (arm64) and macOS 15 (x86_64) with Swift 6.4.3. iOS and visionOS
+  are declared and have not been tested. The sources are written for Linux as well, and have not
+  been built or tested there.
+
+## Installation
+
+```swift
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "Server",
+    platforms: [.macOS(.v14)],
+    dependencies: [
+        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.1.0"),
+    ],
+    targets: [
+        .executableTarget(
+            name: "Server",
+            dependencies: [
+                .product(name: "SwiftSigning", package: "SwiftSigning"),
+                .product(name: "SwiftSigningCrypto", package: "SwiftSigning"),
+            ]
+        ),
+    ]
+)
+```
+
+The products are `SwiftSigning`, `SwiftSigningCrypto`, `SwiftSigningTestKit` and
+`SwiftSigningFileKeys`; take only the ones a target needs. A target that only names an algorithm
+or carries a `SignedValue` needs `SwiftSigning` alone and links no cryptography library.
 
 ## What is here
 
@@ -85,8 +120,9 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 - **The algorithm field selects a key and never widens what is accepted.** The policy decides.
 - **Interim algorithms have an end date.** A policy that allows `ES384` or `PS384` without a
   removal date cannot be constructed. The date is the last UTC day the algorithm verifies.
-- **RSA-PSS is named and fenced.** It has no signer and, so far, no verifier; no preset policy
-  contains it.
+- **RSA-PSS is named and fenced.** `PS384` can be named in a value and in a policy. It has no
+  signer and no verifier: verifying one throws `SigningError.algorithmNotImplemented`. No preset
+  policy contains it.
 - **The context is mandatory.** ML-DSA takes the label as its FIPS 204 context string. ES384
   signs `length || label || message`, where `length` is one byte holding the label's length in
   bytes (1 to 255). For the label `a` and the message `b` that is `01 61 62`.
@@ -96,7 +132,7 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 | Where | ML-DSA comes from |
 |---|---|
 | Apple operating systems from 26 | CryptoKit, through swift-crypto's `Crypto` |
-| Linux | swift-crypto's own implementation, in `Crypto` |
+| Linux (by design; not built or tested yet) | swift-crypto's own implementation, in `Crypto` |
 | Apple operating systems before 26 | Nothing by default: `MLDSA87Signer` and ML-DSA verification throw `SigningError.algorithmUnavailableOnThisPlatform`. With the `BackportedMLDSA` trait: `_MLDSA87` and `_MLDSA65` in swift-crypto's `CryptoExtras` |
 
 Nothing falls back to ES384, with or without the trait.
@@ -132,10 +168,9 @@ mirrors from the root package only, so no library can do this on a consumer's be
        name: "Server",
        platforms: [.macOS(.v14)],
        dependencies: [
-           // No version is tagged yet; use a version requirement once one is.
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               branch: "main",
+               from: "0.1.0",
                traits: ["BackportedMLDSA"]
            ),
        ],
@@ -215,13 +250,34 @@ trait. An app whose package dependencies are listed in an Xcode project, not in 
 `Package.swift`, has not been tried. A project has no manifest in which to write `traits:`, so
 the dependency on SwiftSigning would go in a local package that the app depends on.
 
+## Stability
+
+This is a 0.x release, and the two halves of the package are promised differently.
+
+- **The wire format is fixed.** An encoded `SignedValue` is format version 1: canonical JSON with
+  the members `algorithm`, `keyID`, `signature` and `version`, pinned byte for byte by golden
+  tests. Key IDs (the algorithm prefix and the SHA-384 digest of the encoded public key), the
+  ES384 framing and the stored key forms (32-byte ML-DSA seed, 48-byte P-384 scalar) are fixed
+  with it. A value signed with 0.1.0 is meant to verify with every later version; a change to
+  any of these would be a new format version, not an edit to version 1.
+- **The Swift API is not fixed.** Names, signatures and error cases may change before 1.0, and a
+  0.x minor version may break source. SwiftPM's `from: "0.1.0"` accepts every version below
+  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.1.0")`.
+
 ## Known gaps
 
-- The NIST key-generation vectors and a subset of the Wycheproof ML-DSA verify vectors run
-  through the seam on every test run; the complete Wycheproof files run when the tests are told
-  where the swift-crypto checkout is (see below). The RFC 6979 / NIST P-384 ECDSA vectors have
-  not been added.
-- Linux has not been built or tested.
+- **No RSA-PSS verifier.** `PS384` is named only.
+- **No ML-DSA-65 signer.** ML-DSA-65 is verify-only.
+- **Vectors.** The 25 NIST ML-DSA-87 key-generation vectors and a subset of the Wycheproof
+  ML-DSA-87 and ML-DSA-65 verify vectors run through the seam on every test run that has ML-DSA;
+  the complete Wycheproof files run when the tests are told where the swift-crypto checkout is
+  (see below). The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
+  against signatures made by OpenSSL and by round trips.
+- **Platforms.** The tests have run on macOS only. Nothing has been tested on iOS or visionOS,
+  and nothing has been built or tested on Linux.
+- **Documentation.** There is no guide to key rotation and none to writing a conforming `Signer`
+  or `Verifier`; the DocC catalogues are reference pages and one article on the backport.
+- **Key storage.** `FileKeyStore` does not encrypt. There is no Keychain store.
 
 ## Building and testing
 
