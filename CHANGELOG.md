@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+Additive: no declaration of 0.1.0 is removed or changed, and the wire format is still format
+version 1. A value signed with 0.1.0 verifies with 0.2.0.
+
 ### Added
 - `StandardFormatMLDSAVerifier`, in `SwiftSigningCrypto`: verifies an ML-DSA-87 or ML-DSA-65
   signature in a format that a published standard fixes. It takes the raw FIPS 204 public key, the
@@ -104,5 +109,6 @@ version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
   vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
 - Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
 
-[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/jpurnell/SwiftSigning/releases/tag/0.1.0

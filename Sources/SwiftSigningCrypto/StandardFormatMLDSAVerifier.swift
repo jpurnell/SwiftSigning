@@ -60,8 +60,9 @@ public struct StandardFormatMLDSAVerifier: Sendable {
     /// The ML-DSA parameter sets this process can verify, strongest first.
     ///
     /// `[.mldsa87, .mldsa65]` where ML-DSA is available: an Apple operating system from version
-    /// 26, Linux, or an older Apple operating system in a build that carries the backport. Empty
-    /// otherwise. Offer another party only these, in this order.
+    /// 26, or an older one in a build that carries the backport. Empty otherwise. (On Linux the
+    /// design is that both are available; the package has not been built or tested there.) Offer
+    /// another party only these, in this order.
     public static var verifiableAlgorithms: [SignatureAlgorithm] { verifiableAlgorithms(support: .current) }
 
     static func verifiableAlgorithms(support: PlatformSupport) -> [SignatureAlgorithm] {

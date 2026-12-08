@@ -45,7 +45,7 @@ this for its consumers.
        dependencies: [
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               from: "0.1.0",
+               from: "0.2.0",
                traits: ["BackportedMLDSA"]
            ),
        ],
