@@ -26,3 +26,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `KeyRing.selectKey(for:policy:now:)`: the part of verification that needs no cryptography
   (version, policy, key lookup, algorithm matches key), each refusal with its own error.
 - `Signer` and `Verifier` protocols, and `SigningError`.
+- Target `SwiftSigningCrypto`, on swift-crypto 5.2.0 or later (`Crypto` product only):
+  - `MLDSA87Signer`: from a 32-byte seed or newly generated. The context label is the FIPS 204
+    context string. Where ML-DSA-87 is not available (Apple operating systems before 26) it throws
+    `algorithmUnavailableOnThisPlatform(.mldsa87)`; nothing falls back to another algorithm.
+  - `ECDSAP384Signer`: from a 48-byte raw scalar or newly generated; 96-byte `r || s` signatures.
+  - `ES384Framing`: the context binding for ES384, `length || label || message` with a one-byte
+    length, with known-answer tests.
+  - `KeyRingVerifier`: verifies ML-DSA-87, ML-DSA-65 and ES384, and refuses a record whose key ID
+    is not the digest of its key. `PS384` has no verifier and throws `algorithmNotImplemented`.
+  - `KeyID.derived(algorithm:encodedPublicKey:)` and
+    `PublicKeyRecord(algorithm:encodedPublicKey:)`: SHA-384 over the FIPS 204 encoding (ML-DSA) or
+    the X9.63 uncompressed point (P-384).

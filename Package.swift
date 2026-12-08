@@ -20,15 +20,40 @@ let package = Package(
             name: "SwiftSigning",
             targets: ["SwiftSigning"]
         ),
+        .library(
+            name: "SwiftSigningCrypto",
+            targets: ["SwiftSigningCrypto"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.3"),
+        // 5.2.0 is the first release with ML-DSA in the `Crypto` product.
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
     ],
     targets: [
         // The vocabulary and the seam. Foundation only, so that a package which merely names an
         // algorithm or carries a `SignedValue` does not link a cryptography library.
         .target(
             name: "SwiftSigning",
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        // The implementations behind the seam, and key ID derivation. The only target that
+        // imports a cryptography library; it contains no cryptography of its own.
+        .target(
+            name: "SwiftSigningCrypto",
+            dependencies: [
+                "SwiftSigning",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        .testTarget(
+            name: "SwiftSigningCryptoTests",
+            dependencies: ["SwiftSigning", "SwiftSigningCrypto"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]
