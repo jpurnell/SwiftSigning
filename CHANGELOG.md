@@ -12,3 +12,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   quality-gate configuration and the DocC catalogue.
 - `SignatureAlgorithm`: `ML-DSA-87`, `ML-DSA-65`, `ES384` and `PS384`, with `isInterim` and the
   key ID prefix of each.
+- `KeyID`: an algorithm prefix and the whole SHA-384 digest of the encoded public key (96 lowercase
+  hex digits), validated on construction and on decoding. Built from a digest here; hashing the
+  key is not done in this target.
+- `SigningContext`: a mandatory label of 1 to 255 bytes of UTF-8, compared by its bytes.
+- `SignedValue`: format version, algorithm, key ID and signature, with a canonical JSON encoding
+  pinned by golden tests and a 16,384-byte limit on what is parsed.
+- `PublicKeyRecord` and `KeyRing`: public keys by key ID; duplicate IDs are refused; `adding` and
+  `removing` return new rings.
+- `VerificationPolicy`: the allowed algorithms and the last UTC day of each interim one. Allowing
+  `ES384` or `PS384` without a removal date fails to construct. Presets: `postQuantumOnly`
+  (`ML-DSA-87` only) and `postQuantum(acceptingES384Through:)`; neither contains `PS384`.
+- `KeyRing.selectKey(for:policy:now:)`: the part of verification that needs no cryptography
+  (version, policy, key lookup, algorithm matches key), each refusal with its own error.
+- `Signer` and `Verifier` protocols, and `SigningError`.

@@ -12,7 +12,7 @@ No license has been chosen yet; until one is added, no rights are granted.
 
 | Target | Contents | Depends on |
 |---|---|---|
-| `SwiftSigning` | The vocabulary. So far: `SignatureAlgorithm` | Foundation only |
+| `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
 
 ## Building and testing
 

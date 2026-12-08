@@ -1,8 +1,8 @@
 /// A signature algorithm this package can name.
 ///
 /// The raw value is the algorithm's published name and is what appears in an encoded
-/// `SignedValue`. Naming an algorithm here does not mean it is accepted: a
-/// `VerificationPolicy` decides that, and a value's own algorithm field never widens it.
+/// ``SignedValue``. Naming an algorithm here does not mean it is accepted: a
+/// ``VerificationPolicy`` decides that, and a value's own algorithm field never widens it.
 ///
 /// ```swift
 /// let algorithm = SignatureAlgorithm.mldsa87
@@ -27,7 +27,7 @@ public enum SignatureAlgorithm: String, Sendable, Codable, CaseIterable, Hashabl
 
     /// Whether the algorithm is accepted only until a removal date.
     ///
-    /// The pre-quantum algorithms are interim. A `VerificationPolicy` that allows an interim
+    /// The pre-quantum algorithms are interim. A ``VerificationPolicy`` that allows an interim
     /// algorithm without a removal date cannot be constructed.
     public var isInterim: Bool {
         switch self {
@@ -36,7 +36,7 @@ public enum SignatureAlgorithm: String, Sendable, Codable, CaseIterable, Hashabl
         }
     }
 
-    /// The lowercase token that begins every `KeyID` for a key of this algorithm.
+    /// The lowercase token that begins every ``KeyID`` for a key of this algorithm.
     public var keyIDPrefix: String {
         switch self {
         case .mldsa87: "mldsa87"
