@@ -24,6 +24,10 @@ let package = Package(
             name: "SwiftSigningCrypto",
             targets: ["SwiftSigningCrypto"]
         ),
+        .library(
+            name: "SwiftSigningTestKit",
+            targets: ["SwiftSigningTestKit"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.3"),
@@ -54,6 +58,22 @@ let package = Package(
         .testTarget(
             name: "SwiftSigningCryptoTests",
             dependencies: ["SwiftSigning", "SwiftSigningCrypto"],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        // For consumers' tests: deterministic stand-in keys and a fixed clock. Foundation only,
+        // so a consumer's tests run on every platform and link no cryptography library.
+        .target(
+            name: "SwiftSigningTestKit",
+            dependencies: ["SwiftSigning"],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        .testTarget(
+            name: "SwiftSigningTestKitTests",
+            dependencies: ["SwiftSigning", "SwiftSigningTestKit"],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]

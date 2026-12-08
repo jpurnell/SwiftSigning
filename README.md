@@ -14,6 +14,7 @@ No license has been chosen yet; until one is added, no rights are granted.
 |---|---|---|
 | `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
 | `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing` | `SwiftSigning`, swift-crypto 5.2.0 or later |
+| `SwiftSigningTestKit` | For consumers' tests: `FixedClock`, and `InsecureTestSigner` / `InsecureTestVerifier`, a deterministic stand-in pair that is not a signature scheme | `SwiftSigning` |
 
 ## Usage
 
@@ -42,6 +43,25 @@ try verifier.verify(
 Verification fails closed, and each refusal is its own `SigningError`: unknown key, algorithm not
 allowed, interim algorithm past its removal date, algorithm field that does not match the key,
 unsupported version, invalid signature.
+
+### In a consumer's tests
+
+```swift
+import Foundation
+import SwiftSigning
+import SwiftSigningTestKit
+
+let signer = try InsecureTestSigner(index: 1)            // the same key on every run
+let context = try SigningContext("signed-rules.v1")
+let value = try signer.sign(Data("rules".utf8), context: context)
+
+let verifier = InsecureTestVerifier(keyRing: try KeyRing([signer.publicKey]))
+let clock = FixedClock.reference                         // 2027-01-01T00:00:00Z
+try verifier.verify(value, of: Data("rules".utf8), context: context,
+                    policy: .postQuantumOnly, now: clock.now)
+```
+
+The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 
 ## What is decided by construction
 

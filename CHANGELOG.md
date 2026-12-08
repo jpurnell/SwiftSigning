@@ -38,3 +38,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - `KeyID.derived(algorithm:encodedPublicKey:)` and
     `PublicKeyRecord(algorithm:encodedPublicKey:)`: SHA-384 over the FIPS 204 encoding (ML-DSA) or
     the X9.63 uncompressed point (P-384).
+- Target `SwiftSigningTestKit`, on `SwiftSigning` only: `FixedClock`, and `InsecureTestSigner` with
+  `InsecureTestVerifier`, a deterministic stand-in pair (fixed key IDs, a checksum in place of a
+  signature) that refuses what a real verifier refuses, with the same errors. Not a signature
+  scheme; for tests only.
