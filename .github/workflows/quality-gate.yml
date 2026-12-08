@@ -1,0 +1,27 @@
+name: Quality Gate
+
+# Manual and scheduled only, deliberately. The gate needs a macOS runner, and
+# hosted macOS minutes bill at a multiplier that exhausts a monthly allowance
+# in roughly a day of push-triggered runs.
+#
+# To gate every push instead — on a self-hosted runner, or if you have the
+# budget — add:
+#
+#   push:
+#     branches: [main]
+#
+# then re-run setup.swift so the local hooks drop to the reduced profile.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    uses: jpurnell/quality-gate-swift/.github/workflows/quality-gate-reusable.yml@main
+    with:
+      checks: "all"
+      continue-on-failure: true
