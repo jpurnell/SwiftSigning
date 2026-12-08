@@ -15,6 +15,7 @@ No license has been chosen yet; until one is added, no rights are granted.
 | `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
 | `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing` | `SwiftSigning`, swift-crypto 5.2.0 or later |
 | `SwiftSigningTestKit` | For consumers' tests: `FixedClock`, and `InsecureTestSigner` / `InsecureTestVerifier`, a deterministic stand-in pair that is not a signature scheme | `SwiftSigning` |
+| `SwiftSigningFileKeys` | `FileKeyStore`: one owner-only file per private key (ML-DSA as its 32-byte seed, P-384 as its 48-byte raw scalar). No encryption. | `SwiftSigning`, SwiftSecureFileStore 1.0.0 or later |
 
 ## Usage
 
@@ -43,6 +44,20 @@ try verifier.verify(
 Verification fails closed, and each refusal is its own `SigningError`: unknown key, algorithm not
 allowed, interim algorithm past its removal date, algorithm field that does not match the key,
 unsupported version, invalid signature.
+
+### Keeping a private key on disk
+
+```swift
+import SwiftSigningFileKeys
+
+let store = try FileKeyStore(directory: keyDirectory)    // an existing owner-only directory
+try store.store(signer.seed, for: signer.keyID)
+
+let reloaded = try MLDSA87Signer(seed: try store.load(signer.keyID))
+precondition(reloaded.keyID == signer.keyID)             // the store cannot check this itself
+```
+
+The files are not encrypted. Sealing them is a separate concern and is not part of this package.
 
 ### In a consumer's tests
 

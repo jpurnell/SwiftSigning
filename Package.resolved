@@ -1,5 +1,5 @@
 {
-  "originHash" : "1d66bcc4c2c22645c5e99c5f94b46fa4cf9efd2d76b40aaee4576ebb87b49d95",
+  "originHash" : "e724cdb851d6997a6bd542dd2ea7e6c994cc4f68166fbd502d2811821fd41729",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -34,6 +34,15 @@
       "location" : "https://github.com/swiftlang/swift-docc-symbolkit",
       "state" : {
         "revision" : "b45d1f2ed151d057b54504d653e0da5552844e34",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "swiftsecurefilestore",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jpurnell/SwiftSecureFileStore.git",
+      "state" : {
+        "revision" : "eb02c9f2da3992eaa884d03917d4d3cb134b1e70",
         "version" : "1.0.0"
       }
     }

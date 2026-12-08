@@ -42,3 +42,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `InsecureTestVerifier`, a deterministic stand-in pair (fixed key IDs, a checksum in place of a
   signature) that refuses what a real verifier refuses, with the same errors. Not a signature
   scheme; for tests only.
+- Target `SwiftSigningFileKeys`, on SwiftSecureFileStore 1.0.0 or later: `FileKeyStore` keeps one
+  owner-only file per private key, named after its key ID. An ML-DSA key is stored as its 32-byte
+  seed and a P-384 key as its 48-byte raw scalar. Different material under an ID that is already
+  stored is refused. The files are not encrypted.

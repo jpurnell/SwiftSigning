@@ -28,11 +28,16 @@ let package = Package(
             name: "SwiftSigningTestKit",
             targets: ["SwiftSigningTestKit"]
         ),
+        .library(
+            name: "SwiftSigningFileKeys",
+            targets: ["SwiftSigningFileKeys"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.4.3"),
         // 5.2.0 is the first release with ML-DSA in the `Crypto` product.
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.2.0"),
+        .package(url: "https://github.com/jpurnell/SwiftSecureFileStore.git", from: "1.0.0"),
     ],
     targets: [
         // The vocabulary and the seam. Foundation only, so that a package which merely names an
@@ -74,6 +79,30 @@ let package = Package(
         .testTarget(
             name: "SwiftSigningTestKitTests",
             dependencies: ["SwiftSigning", "SwiftSigningTestKit"],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        // Private keys on disk: one owner-only file per key. File mechanics only; it does not
+        // encrypt, and it links no cryptography library.
+        .target(
+            name: "SwiftSigningFileKeys",
+            dependencies: [
+                "SwiftSigning",
+                .product(name: "SwiftSecureFileStore", package: "SwiftSecureFileStore"),
+            ],
+            swiftSettings: [
+                .enableUpcomingFeature("ApproachableConcurrency"),
+            ]
+        ),
+        .testTarget(
+            name: "SwiftSigningFileKeysTests",
+            dependencies: [
+                "SwiftSigning",
+                "SwiftSigningCrypto",
+                "SwiftSigningFileKeys",
+                .product(name: "SwiftSecureFileStore", package: "SwiftSecureFileStore"),
+            ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]
