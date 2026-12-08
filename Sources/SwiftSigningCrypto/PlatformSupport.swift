@@ -19,6 +19,16 @@ struct PlatformSupport: Sendable, Equatable {
     /// Whether an implementation was asked for at all.
     var hasMLDSA: Bool { mldsa != .unavailable }
 
+    /// Whether the implementation asked for exists in this process: the platform's own on an
+    /// operating system that has it, the backport in a build that carries it.
+    var isUsable: Bool {
+        switch mldsa {
+        case .native: NativeMLDSA.isAvailable
+        case .backported: BackportedMLDSA.isBuilt
+        case .unavailable: false
+        }
+    }
+
     /// The platform's own ML-DSA.
     static let native = PlatformSupport(mldsa: .native)
 

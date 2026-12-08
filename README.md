@@ -47,7 +47,7 @@ or carries a `SignedValue` needs `SwiftSigning` alone and links no cryptography 
 | Target | Contents | Depends on |
 |---|---|---|
 | `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
-| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing` | `SwiftSigning`, swift-crypto 5.2.0 or later (`Crypto`; `CryptoExtras` only with the `BackportedMLDSA` trait) |
+| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing`; and `StandardFormatMLDSAVerifier`, for ML-DSA signatures in a format a standard fixes (COSE) | `SwiftSigning`, swift-crypto 5.2.0 or later (`Crypto`; `CryptoExtras` only with the `BackportedMLDSA` trait) |
 | `SwiftSigningTestKit` | For consumers' tests: `FixedClock`, and `InsecureTestSigner` / `InsecureTestVerifier`, a deterministic stand-in pair that is not a signature scheme | `SwiftSigning` |
 | `SwiftSigningFileKeys` | `FileKeyStore`: one owner-only file per private key (ML-DSA as its 32-byte seed, P-384 as its 48-byte raw scalar). No encryption. | `SwiftSigning`, SwiftSecureFileStore 1.0.0 or later |
 
@@ -78,6 +78,38 @@ try verifier.verify(
 Verification fails closed, and each refusal is its own `SigningError`: unknown key, algorithm not
 allowed, interim algorithm past its removal date, algorithm field that does not match the key,
 unsupported version, invalid signature.
+
+### Verifying a signature whose format a standard fixes
+
+Some signatures are not ours to shape. A COSE key that names ML-DSA (RFC 9964), which is what a
+Web Authentication credential is, carries the raw FIPS 204 public key; the signature is the raw
+FIPS 204 signature, and the standard says the ML-DSA context string is empty. There is no key ID,
+no format version and no context label to check, so `KeyRingVerifier` is the wrong tool.
+`StandardFormatMLDSAVerifier` is the tool for that, and only for that:
+
+```swift
+import Foundation
+import SwiftSigning
+import SwiftSigningCrypto
+
+// Offer another party only what this process can verify: [.mldsa87, .mldsa65], or [].
+let offered = StandardFormatMLDSAVerifier.verifiableAlgorithms
+
+// `publicKey` is the COSE key's `pub` parameter; `signed` is what the protocol says is signed
+// (for a WebAuthn assertion, the authenticator data followed by SHA-256 of the client data).
+let key = try StandardFormatMLDSAVerifier(algorithm: .mldsa87, publicKey: publicKey)
+try key.verify(signature, of: signed, format: .cose)
+```
+
+The format is named and the context string is not a parameter: the only formats are the ones this
+package has a standard for, and today that is `.cose`. Do not use it for a format of your own.
+Nothing here binds a signature to a purpose; a `SignedValue` does. A signature made through
+`MLDSA87Signer` does not verify this way, and a COSE signature cannot be made into a `SignedValue`
+that verifies.
+
+On an Apple operating system before 26 without the backport, `verifiableAlgorithms` is empty and
+the initializer throws `SigningError.algorithmUnavailableOnThisPlatform`. ML-DSA-44 is not
+verified on any platform.
 
 ### Keeping a private key on disk
 
@@ -126,6 +158,10 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 - **The context is mandatory.** ML-DSA takes the label as its FIPS 204 context string. ES384
   signs `length || label || message`, where `length` is one byte holding the label's length in
   bytes (1 to 255). For the label `a` and the message `b` that is `01 61 62`.
+- **A standard's format is the one place without a context label, and it says so.**
+  `StandardFormatMLDSAVerifier` verifies what a standard defines, with the context string that
+  standard dictates. It takes the standard's name, never a context string, and it is separate
+  from `Verifier`: nothing that verifies a `SignedValue` goes through it.
 
 ## Platforms and ML-DSA
 
@@ -221,7 +257,8 @@ verifies with `MLDSA87Signer` on the oldest operating system it deploys to.
 ### What it changes
 
 - On an Apple operating system before 26: ML-DSA-87 signing, and ML-DSA-87 and ML-DSA-65
-  verification, work.
+  verification, work, through `KeyRingVerifier` and through `StandardFormatMLDSAVerifier`, whose
+  `verifiableAlgorithms` is then no longer empty.
 - On an Apple operating system from 26, and on Linux: nothing. The platform's own ML-DSA is
   still used. It is the implementation the system's vendor maintains and updates, and keeping to
   it means the fork is relied on only where there is no alternative.
@@ -268,10 +305,15 @@ This is a 0.x release, and the two halves of the package are promised differentl
 
 - **No RSA-PSS verifier.** `PS384` is named only.
 - **No ML-DSA-65 signer.** ML-DSA-65 is verify-only.
+- **No ML-DSA-44.** Neither CryptoKit nor swift-crypto has it, so a COSE key with algorithm -48
+  cannot be verified here.
+- **One standard format.** `StandardFormatMLDSAVerifier` knows COSE (RFC 9964). JOSE, X.509 and
+  SSH are not mapped.
 - **Vectors.** The 25 NIST ML-DSA-87 key-generation vectors and a subset of the Wycheproof
   ML-DSA-87 and ML-DSA-65 verify vectors run through the seam on every test run that has ML-DSA;
   the complete Wycheproof files run when the tests are told where the swift-crypto checkout is
-  (see below). The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
+  (see below). The same Wycheproof cases, and signatures made with the OpenSSL command line
+  without a context string, run through `StandardFormatMLDSAVerifier`. The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
   against signatures made by OpenSSL and by round trips.
 - **Platforms.** The tests have run on macOS only. Nothing has been tested on iOS or visionOS,
   and nothing has been built or tested on Linux.

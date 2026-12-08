@@ -7,6 +7,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `StandardFormatMLDSAVerifier`, in `SwiftSigningCrypto`: verifies an ML-DSA-87 or ML-DSA-65
+  signature in a format that a published standard fixes. It takes the raw FIPS 204 public key, the
+  raw signature and the message, and uses the context string the named standard dictates. The one
+  format is `.cose` (RFC 9964, where the context string is empty), which is what a Web
+  Authentication credential that names ML-DSA uses. The context string is not a parameter, so this
+  is not a way to verify a format of our own without a context label; `KeyRingVerifier` and
+  `SignedValue` are unchanged, and a signature made through the seam does not verify here.
+- `StandardFormatMLDSAVerifier.verifiableAlgorithms`: the ML-DSA parameter sets this process can
+  verify, strongest first. `[.mldsa87, .mldsa65]` on an Apple operating system from 26, and on an
+  older one in a build that carries the backport; empty otherwise, where the initializer throws
+  `algorithmUnavailableOnThisPlatform` before it looks at the key. A caller that offers algorithms
+  to another party, such as a relying party, offers only these.
+- Tests: the bundled Wycheproof ML-DSA-87 and ML-DSA-65 verify cases as COSE signatures (cases
+  with no context keep their verdict; the valid cases signed under a context are refused), the
+  complete files when `SWIFTSIGNING_VECTOR_DIRECTORY` is set, and new fixtures made with the
+  OpenSSL 4.1.0 command line: a deterministic and a hedged signature with no context string for
+  each parameter set, and one under a context that must be refused. Each runs for every ML-DSA
+  implementation the process has.
+
+### Not in this release
+- ML-DSA-44 (COSE algorithm -48): neither CryptoKit nor swift-crypto has it.
+- Any standard format other than COSE.
+
 ## [0.1.0] - 2026-12-08
 
 The first release. The encoded `SignedValue` (format version 1), key ID derivation, the ES384

@@ -15,6 +15,19 @@ signatures and checks.
 | ES384 | ``ECDSAP384Signer`` | ``KeyRingVerifier`` | ``ES384Framing``: one length byte, the label, the message |
 | PS384 | no | no | Named only; verification throws `algorithmNotImplemented` |
 
+### Formats a standard fixes
+
+Everything in the table verifies a `SignedValue`, which is this package's own format. Where a
+published standard fixes the bytes instead, there is no `SignedValue` to verify:
+``StandardFormatMLDSAVerifier`` takes a raw FIPS 204 public key and a raw signature and uses the
+context string the standard dictates. The one standard it knows is COSE (RFC 9964), where that
+string is empty; a Web Authentication credential that names ML-DSA is such a key. It verifies
+ML-DSA-87 and ML-DSA-65, and not ML-DSA-44. It is not a way round the context label for a format
+of our own: the caller names a standard and cannot supply a context string.
+
+``StandardFormatMLDSAVerifier/verifiableAlgorithms`` says which parameter sets this process can
+verify, so that a caller offers another party only those.
+
 ### Platforms
 
 ML-DSA comes from swift-crypto: CryptoKit on Apple operating systems from version 26, and
@@ -49,6 +62,10 @@ See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this i
 ### Verifying
 
 - ``KeyRingVerifier``
+
+### Verifying a format a standard fixes
+
+- ``StandardFormatMLDSAVerifier``
 
 ### Context framing
 

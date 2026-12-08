@@ -106,7 +106,9 @@ swift-crypto would not compile.
 ### What changes and what does not
 
 - On an Apple operating system before 26, ML-DSA-87 signing, and ML-DSA-87 and ML-DSA-65
-  verification, work. Nothing else changes.
+  verification, work: through ``KeyRingVerifier`` and through ``StandardFormatMLDSAVerifier``,
+  whose ``StandardFormatMLDSAVerifier/verifiableAlgorithms`` is then no longer empty. Nothing
+  else changes.
 - On an Apple operating system from 26 and on Linux, the platform's own ML-DSA is still used,
   with or without the trait. The operating system's implementation is the one its vendor
   maintains and updates, and the backport is kept to the systems that have nothing else.
