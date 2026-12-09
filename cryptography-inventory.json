@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "dictated-es256-jws",
+      "purpose": "Lets a consumer sign and verify a compact JWS with ES256 where a counterparty fixes the format, accepts only ES256 and issues the key (a push provider's provider token). This package creates and holds no such key; it carries the code path so that consumers do not each write their own.",
+      "algorithm": "ES256: ECDSA over P-256 with SHA-256 (P256.Signing), as a compact JWS only",
+      "location": "No key in this repository. A consumer loads the key its counterparty issued; where that key lives is in the consumer's own inventory.",
+      "verifier": "The counterparty that dictates the algorithm; JWSVerifier, under a policy that names ES256 with a date, for a consumer's own checks.",
+      "dictatedBy": "The consumer's counterparty. This package offers ES256 for that case alone: DictatedES256Signer is not a Signer, no SignedValue is signed or verified with ES256, no preset VerificationPolicy contains it, and a policy that allows it must give it a date.",
+      "rotation": "Not applicable here: the consumer rotates the key with its counterparty.",
+      "owner": "package maintainer",
+      "reviewBy": "2027-06-08",
+      "sourcePatterns": [
+        "Sources/SwiftSigningCrypto/JOSE/JWSSigner.swift",
+        "Sources/SwiftSigningCrypto/JOSE/JWSVerifier.swift",
+        "Sources/SwiftSigningCrypto/VerifyingKey.swift"
+      ]
+    },
+    {
+      "id": "jwk-thumbprint-sha256",
+      "purpose": "Computes the RFC 7638 thumbprint of a public key with SHA-256 where a protocol fixes that hash: the jkt confirmation of RFC 9449 (DPoP), and the kid values of RFC 9964's examples. SHA-384 is offered beside it for uses the caller controls.",
+      "algorithm": "SHA-256, as a key thumbprint only",
+      "location": "No key: a digest of a public key.",
+      "verifier": "The party that compares thumbprints, such as a resource server checking a DPoP-bound token.",
+      "dictatedBy": "RFC 9449, section 6.1: the jkt member is the JWK SHA-256 Thumbprint.",
+      "rotation": "Not applicable.",
+      "owner": "package maintainer",
+      "reviewBy": "2027-06-08",
+      "sourcePatterns": ["Sources/SwiftSigningCrypto/JOSE/JSONWebKey.swift"]
+    }
+  ]
+}

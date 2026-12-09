@@ -77,6 +77,12 @@ public struct ECDSAP384Signer: Signer, CustomStringConvertible, CustomDebugStrin
         }
     }
 
+    /// The raw signature, r then s, over a digest that a standard's format has already fixed.
+    /// Internal: only the JOSE mapping in this module calls it.
+    func rawSignature(overDigest digest: SHA384Digest) throws -> Data {
+        try key.signature(for: digest).rawRepresentation
+    }
+
     /// The type and the shortened key ID. Never key material.
     public var description: String { "ECDSAP384Signer(\(keyID.shortened))" }
 

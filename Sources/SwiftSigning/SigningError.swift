@@ -47,4 +47,25 @@ public enum SigningError: Error, Sendable, Equatable {
 
     /// The algorithm can be named, but nothing in this package implements the requested operation for it.
     case algorithmNotImplemented(SignatureAlgorithm)
+
+    /// Text offered as a compact JWS is not one, or a part of one could not be read or written.
+    ///
+    /// Not three segments, longer than the bound, base64url that is not canonical, a header that
+    /// is not one JSON object with distinct member names, or a member of the wrong type.
+    case malformedJWS
+
+    /// A JOSE header's `alg` names no algorithm this package can name, or is absent.
+    ///
+    /// `none`, every MAC algorithm and every unregistered name end here. The name itself is not
+    /// carried: it is text the sender chose.
+    case unrecognizedAlgorithm
+
+    /// A JOSE header carries `crit`. This package understands no critical extension, so the token is invalid.
+    case unsupportedCriticalHeader
+
+    /// A token does not identify a key the verifier can use.
+    ///
+    /// It has no `kid`, or a `kid` that is neither a key ID nor one the verifier was told about,
+    /// or no key in its header where the verifier was asked to use that one.
+    case unknownKeyIdentifier
 }

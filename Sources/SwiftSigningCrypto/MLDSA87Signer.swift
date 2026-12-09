@@ -92,6 +92,12 @@ public struct MLDSA87Signer: Signer, CustomStringConvertible, CustomDebugStringC
         }
     }
 
+    /// The raw signature under a context string that a standard's format has already fixed.
+    /// Internal: only the JOSE mapping in this module calls it.
+    func rawSignature(of message: Data, context: Data) throws -> Data {
+        try makeSignature(message, context)
+    }
+
     /// The type and the shortened key ID. Never key material.
     public var description: String { "MLDSA87Signer(\(keyID.shortened))" }
 

@@ -35,6 +35,7 @@ struct SignedValueTests {
         (SignatureAlgorithm.mldsa65, "ML-DSA-65", "mldsa65"),
         (.ecdsaP384SHA384, "ES384", "es384"),
         (.rsaPSS3072SHA384, "PS384", "ps384"),
+        (.ecdsaP256SHA256, "ES256", "es256"),
     ])
     func goldenPerAlgorithm(algorithm: SignatureAlgorithm, name: String, prefix: String) throws {
         let value = SignedValue(
@@ -83,7 +84,7 @@ struct SignedValueTests {
         "null",
         "{\"algorithm\":\"ML-DSA-87\"}",
         // unknown algorithm
-        document(algorithm: "ES256", tail: ",\"version\":1}"),
+        document(algorithm: "ES512", tail: ",\"version\":1}"),
         // malformed key ID
         "{\"algorithm\":\"ML-DSA-87\",\"keyID\":\"mldsa87:00\",\"signature\":\"AAEC\",\"version\":1}",
         // signature is not base64

@@ -12,6 +12,7 @@ extension KeyID {
     /// |---|---|
     /// | ML-DSA-87, ML-DSA-65 | The FIPS 204 public key encoding (2,592 and 1,952 bytes) |
     /// | ES384 | X9.63 uncompressed: `0x04`, X, Y (97 bytes) |
+    /// | ES256 | X9.63 uncompressed: `0x04`, X, Y (65 bytes) |
     ///
     /// This function hashes whatever bytes it is given and does not check that they are a key.
     /// `PublicKeyRecord.init(algorithm:encodedPublicKey:)` checks and derives together.

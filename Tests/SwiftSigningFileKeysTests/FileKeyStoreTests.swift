@@ -88,6 +88,16 @@ struct FileKeyStoreTests {
         }
     }
 
+    @Test("There is no stored form for an ES256 private key: its counterparty issues it, and it is not a seam key")
+    func es256Refused() throws {
+        let scratch = try Scratch()
+        defer { scratch.remove() }
+        let store = try FileKeyStore(directory: scratch.path)
+        #expect(throws: SigningError.algorithmNotImplemented(.ecdsaP256SHA256)) {
+            try store.store(Data(repeating: 9, count: 32), for: try Self.id(.ecdsaP256SHA256, 1))
+        }
+    }
+
     @Test("A key that was never stored is unknown")
     func loadMissing() throws {
         let scratch = try Scratch()

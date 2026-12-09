@@ -13,9 +13,16 @@ struct VerificationPolicyTests {
         #expect(policy.interimUntil.isEmpty)
         let now = Fixtures.date(dayOffsetFrom2027Jan01: 0)
         try policy.check(.mldsa87, now: now)
-        for algorithm in [SignatureAlgorithm.mldsa65, .ecdsaP384SHA384, .rsaPSS3072SHA384] {
+        for algorithm in [SignatureAlgorithm.mldsa65, .ecdsaP384SHA384, .rsaPSS3072SHA384, .ecdsaP256SHA256] {
             #expect(throws: SigningError.algorithmNotAllowed(algorithm)) { try policy.check(algorithm, now: now) }
         }
+    }
+
+    @Test("No preset contains ES256, the algorithm kept for a counterparty that dictates it")
+    func presetsExcludeES256() {
+        #expect(!VerificationPolicy.postQuantumOnly.allowed.contains(.ecdsaP256SHA256))
+        #expect(!VerificationPolicy.postQuantum(acceptingES384Through: Self.lastDay).allowed.contains(.ecdsaP256SHA256))
+        #expect(VerificationPolicy.postQuantum(acceptingES384Through: Self.lastDay).interimUntil[.ecdsaP256SHA256] == nil)
     }
 
     @Test("No preset contains RSA-PSS")
@@ -25,7 +32,7 @@ struct VerificationPolicyTests {
     }
 
     @Test("An interim algorithm without a removal date cannot be allowed", arguments: [
-        SignatureAlgorithm.ecdsaP384SHA384, .rsaPSS3072SHA384,
+        SignatureAlgorithm.ecdsaP384SHA384, .rsaPSS3072SHA384, .ecdsaP256SHA256,
     ])
     func interimNeedsDate(algorithm: SignatureAlgorithm) {
         #expect(throws: SigningError.interimAlgorithmRequiresRemovalDate(algorithm)) {

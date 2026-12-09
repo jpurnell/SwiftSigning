@@ -15,7 +15,8 @@ public import SwiftSigning
 /// Nothing falls back. An ML-DSA value on a platform without ML-DSA throws
 /// `SigningError.algorithmUnavailableOnThisPlatform(_:)`, whatever else the ring holds.
 /// RSA-PSS can be named and has no verifier here: it throws
-/// `SigningError.algorithmNotImplemented(_:)`.
+/// `SigningError.algorithmNotImplemented(_:)`. So does ES256, which exists only for a compact JWS
+/// that a counterparty dictates (``JWSVerifier``) and is never an algorithm of a `SignedValue`.
 ///
 /// To rotate, build a new verifier from the new ring; rings and verifiers are values.
 public struct KeyRingVerifier: Verifier {
@@ -34,17 +35,9 @@ public struct KeyRingVerifier: Verifier {
     }
 
     init(keyRing: KeyRing, support: PlatformSupport) throws(SigningError) {
-        var keys: [KeyID: VerifyingKey] = [:]
-        for id in keyRing.keyIDs {
-            guard let record = keyRing.record(for: id) else { continue }
-            let derived = try KeyID.derived(algorithm: record.algorithm, encodedPublicKey: record.publicKey)
-            guard derived == record.keyID else {
-                throw SigningError.keyMaterial("the key ID is not the digest of the public key")
-            }
-            keys[id] = try VerifyingKey.parse(record.algorithm, record.publicKey, support: support)
-        }
-        self.keyRing = keyRing
-        self.keys = keys
+        let parsed = try ParsedKeyRing(keyRing, support: support)
+        self.keyRing = parsed.keyRing
+        self.keys = parsed.keys
     }
 
     /// Verifies a signed value. Returns normally only if every check passes.
@@ -70,6 +63,9 @@ public struct KeyRingVerifier: Verifier {
             throw SigningError.algorithmUnavailableOnThisPlatform(algorithm)
         case .notImplemented(let algorithm):
             throw SigningError.algorithmNotImplemented(algorithm)
+        case .ecdsaP256:
+            // Fenced: ES256 exists for a counterparty's compact JWS and is not a seam algorithm.
+            throw SigningError.algorithmNotImplemented(.ecdsaP256SHA256)
         case .mldsa(let isValid):
             guard isValid(value.signature, Data(message), context.bytes) else { throw SigningError.invalidSignature }
         case .ecdsaP384(let publicKey):

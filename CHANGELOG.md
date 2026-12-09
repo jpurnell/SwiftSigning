@@ -7,6 +7,81 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Adds the mapping to JOSE: compact JWS signing and verification. The wire format of a
+`SignedValue` is still format version 1, and a value signed with 0.1.0 or 0.2.0 verifies. The
+Swift API changes in one source-breaking way: `SignatureAlgorithm` and `SigningError` gain cases,
+so an exhaustive `switch` over either needs them.
+
+### Added
+- **Compact JWS (RFC 7515), in `SwiftSigningCrypto`.** `JWSSigner` signs a payload as
+  `header.payload.signature`, and `ECDSAP384Signer` (`ES384`) and `MLDSA87Signer` (`ML-DSA-87`)
+  conform. What is signed is `ASCII(BASE64URL(header) || '.' || BASE64URL(payload))`, as the
+  standard says: the seam's context framing is not applied, and a caller cannot supply a context
+  string, an algorithm or a header. An ES384 signature is 96 bytes, R then S (RFC 7518, section
+  3.4), never DER. An ML-DSA signature is the FIPS 204 encoding under the empty context string
+  (RFC 9964, which registers `ML-DSA-87` and `ML-DSA-65` as JOSE algorithms and `AKP` as a JWK
+  key type).
+- `JWSKeyIdentification`: the header's `kid` is the signer's derived `KeyID` by default; it can be
+  a value a counterparty dictates; or the header can carry the public key as `jwk` and no `kid`,
+  which is what a DPoP proof (RFC 9449) does.
+- `JWSVerifier`: built from a `KeyRing`, so two live keys is the normal case. It accepts only the
+  algorithms the caller's `VerificationPolicy` allows, on the date given; refuses `none`, the MAC
+  algorithms and every `alg` it cannot name; refuses any `crit`; refuses a header that is not one
+  JSON object or that repeats a member name; refuses base64url that is not canonical (padding,
+  `+` or `/`, whitespace, loose bits); refuses anything but three segments and anything over
+  32,768 bytes; uses a key only with its own algorithm; and never uses a key from the header.
+  Each refusal has its own `SigningError`. A token with no `kid` is refused unless the verifier
+  was built with `acceptingTokensWithoutKeyIdentifier`, in which case it is tried against every
+  ring key of its algorithm. `verifyWithEmbeddedKey` verifies a proof of possession against the
+  `jwk` in its own header, under the same policy.
+- `VerifiedJWS`: the payload, the algorithm, the `typ`, the `kid` and the key. A payload is
+  returned only from a token that verified.
+- `JSONWebKey`: a public key as a JWK (EC for P-384 and P-256, AKP for ML-DSA), its canonical
+  form, and its RFC 7638 thumbprint with SHA-256 or SHA-384. A JWK with a private member is
+  refused.
+- `Base64URL`: the one encoder and strict decoder, so that a consumer does not write another.
+- `StandardFormatMLDSAVerifier.Format.jose`: the raw ML-DSA check for JOSE, beside `.cose`.
+- **`SignatureAlgorithm.ecdsaP256SHA256` (`ES256`) and `DictatedES256Signer`: a 256-bit curve,
+  added deliberately, as a fenced exception.** This package treats 256-bit curves as at risk and
+  offers none for anything its users control. One situation is outside their control: a
+  counterparty that fixes the format, accepts only ES256 and issues the key, as a push provider
+  does for its provider tokens. Without this, such a consumer keeps its own JWS code, which is the
+  duplication this release exists to remove. The fence:
+  - ES256 exists only as a compact JWS. `DictatedES256Signer` is not a `Signer`; `KeyRingVerifier`
+    throws `algorithmNotImplemented` for a `SignedValue` that names ES256; `FileKeyStore` has no
+    stored form for it; there is no `generate()`.
+  - No preset `VerificationPolicy` contains it. It is interim, so a policy that allows it must
+    give it a date or does not construct, and it is refused the day after that date.
+  - It is expected to be removed when the counterparty accepts something stronger. The exception
+    is next reviewed on **2027-06-08**, and `cryptography-inventory.json` in this repository
+    records it with that date.
+  - A consumer that uses it is using a forbidden algorithm under the same rule, and a
+    cryptography checker that reads its source will say so until the consumer's own key inventory
+    has an entry for the key, with an owner and a review date. That friction is intended.
+- `SigningError.malformedJWS`, `.unrecognizedAlgorithm`, `.unsupportedCriticalHeader` and
+  `.unknownKeyIdentifier`.
+- Tests, with known answers from outside the package: tokens signed with the OpenSSL 4.1.0
+  command line (ES384 with a derived `kid` and with an embedded key, ES256 under a dictated `kid`,
+  ML-DSA-87 with no context string, and the DER-encoded ECDSA variants, which must be refused);
+  the ES256 example of RFC 7515, Appendix A.3, verified with its published key; the ML-DSA-65 and
+  ML-DSA-87 examples of RFC 9964, Appendix A.1, whose `kid` values are also the AKP thumbprint
+  vectors; and the tokens and the thumbprint in swift-oauth's ES384 known-answer tests, which
+  verify unchanged. The commands are in `Tests/SwiftSigningCryptoTests/ReferenceVectors/README-jose.md`.
+
+### Changed
+- An encoded `SignedValue` whose `algorithm` is `"ES256"` now parses, because the name is known;
+  it was `malformedEnvelope`. It still never verifies: a preset policy refuses it as
+  `algorithmNotAllowed`, and under a policy that allows ES256 `KeyRingVerifier` throws
+  `algorithmNotImplemented`.
+- `PublicKeyRecord(algorithm:encodedPublicKey:)` and `KeyID.derived` accept a P-256 key (X9.63
+  uncompressed, 65 bytes; prefix `es256:`), so that a `KeyRing` can hold one for `JWSVerifier`.
+
+### Not in this release
+- A `JWSSigner` or `JWSVerifier` stand-in in `SwiftSigningTestKit`.
+- The JWS JSON serialization, unprotected headers, detached payloads, `PS384`, `ML-DSA-44`, and
+  an ML-DSA-65 signer.
+- X.509 and SSH.
+
 ## [0.2.0] - 2026-12-08
 
 Additive: no declaration of 0.1.0 is removed or changed, and the wire format is still format

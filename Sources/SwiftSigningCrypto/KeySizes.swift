@@ -20,4 +20,19 @@ enum KeySizes {
 
     /// A raw ES384 signature: r then s.
     static let es384Signature = 96
+
+    /// A P-256 private scalar.
+    static let p256Scalar = 32
+
+    /// An X9.63 uncompressed P-256 public key: 0x04, X, Y.
+    static let p256PublicKeyX963 = 65
+
+    /// A raw ES256 signature: r then s.
+    static let es256Signature = 64
+
+    /// A P-384 coordinate, and so half of a raw ES384 signature.
+    static let p384Coordinate = 48
+
+    /// A P-256 coordinate, and so half of a raw ES256 signature.
+    static let p256Coordinate = 32
 }

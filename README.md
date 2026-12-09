@@ -48,7 +48,7 @@ or carries a `SignedValue` needs `SwiftSigning` alone and links no cryptography 
 | Target | Contents | Depends on |
 |---|---|---|
 | `SwiftSigning` | The vocabulary and the seam: `KeyID`, `SignatureAlgorithm`, `SigningContext`, `SignedValue` and its encoding, `PublicKeyRecord`, `KeyRing`, `VerificationPolicy`, `Signer`, `Verifier`, `SigningError`. No cryptography. | Foundation only |
-| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing`; and `StandardFormatMLDSAVerifier`, for ML-DSA signatures in a format a standard fixes (COSE) | `SwiftSigning`, swift-crypto 5.2.0 or later (`Crypto`; `CryptoExtras` only with the `BackportedMLDSA` trait) |
+| `SwiftSigningCrypto` | The implementations: `MLDSA87Signer`, `ECDSAP384Signer`, `KeyRingVerifier` (ML-DSA-87, ML-DSA-65, ES384), key ID derivation, `ES384Framing`; and the mappings to formats a standard fixes: `StandardFormatMLDSAVerifier` (COSE), and for JOSE `JWSSigner`, `JWSVerifier`, `JSONWebKey`, `Base64URL` and the fenced `DictatedES256Signer` | `SwiftSigning`, swift-crypto 5.2.0 or later (`Crypto`; `CryptoExtras` only with the `BackportedMLDSA` trait) |
 | `SwiftSigningTestKit` | For consumers' tests: `FixedClock`, and `InsecureTestSigner` / `InsecureTestVerifier`, a deterministic stand-in pair that is not a signature scheme | `SwiftSigning` |
 | `SwiftSigningFileKeys` | `FileKeyStore`: one owner-only file per private key (ML-DSA as its 32-byte seed, P-384 as its 48-byte raw scalar). No encryption. | `SwiftSigning`, SwiftSecureFileStore 1.0.0 or later |
 
@@ -112,6 +112,82 @@ On an Apple operating system before 26 without the backport, `verifiableAlgorith
 the initializer throws `SigningError.algorithmUnavailableOnThisPlatform`. ML-DSA-44 is not
 verified on any platform.
 
+### Signing and verifying a compact JWS (JOSE)
+
+JOSE is a standard that fixes the whole wire format, so the seam maps to it and invents nothing.
+What is signed is `ASCII(BASE64URL(header) || '.' || BASE64URL(payload))`, not the seam's framed
+bytes, and there is no context label: a JWS has no place for one. The caller gives a payload, an
+optional `typ` and how the key is named. It cannot give a context string, an algorithm or a header.
+
+```swift
+import Foundation
+import SwiftSigning
+import SwiftSigningCrypto
+
+let signer: any JWSSigner = try ECDSAP384Signer.generate()     // or MLDSA87Signer: nothing else changes
+let claims = Data(#"{"iss":"client","aud":"https://server.example"}"#.utf8)
+
+// `kid` is the derived key ID unless a counterparty dictates one.
+let token = try signer.compactJWS(payload: claims, type: "JWT", key: .derivedKeyID)
+
+// A ring, so that two live keys is the normal case; a policy, so that the header's `alg` decides nothing.
+let lastDay = Date(timeIntervalSince1970: 1_798_761_600)       // 2027-01-01
+let verifier = try JWSVerifier(keyRing: KeyRing([signer.publicKey]))
+let verified = try verifier.verify(token, policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
+precondition(verified.type == "JWT")                           // the type is the caller's to check
+print(verified.payload.count)
+
+// A proof of possession carries its own key (a DPoP proof, RFC 9449).
+let proof = try signer.compactJWS(payload: claims, type: "dpop+jwt", key: .embeddedPublicKey)
+let proved = try JWSVerifier.verifyWithEmbeddedKey(proof, policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
+print(proved.key.thumbprint(.sha256))                          // the `jkt` a token is bound to
+```
+
+| `alg` | Sign | Verify | Signature |
+|---|---|---|---|
+| `ML-DSA-87` | `MLDSA87Signer` | yes | FIPS 204, empty context string (RFC 9964); 4,627 bytes |
+| `ML-DSA-65` | no | yes | the same; 3,309 bytes |
+| `ES384` | `ECDSAP384Signer` | yes | 96 bytes, R then S (RFC 7518, section 3.4); DER is refused |
+| `ES256` | `DictatedES256Signer` | yes | 64 bytes, R then S. An exception; see below |
+
+The verifier fails closed, each refusal with its own `SigningError`: an algorithm the policy does
+not allow or whose date has passed; `none`, a MAC algorithm or any `alg` it cannot name; any
+`crit`; a `kid` it does not know, or one that names a key of another algorithm; a signature of
+the wrong length or encoding; base64url that is not canonical; a header that is not one JSON
+object or repeats a member; more or fewer than three segments; more than 32,768 bytes. A key in a
+token's header is never used by a verifier that has a ring. A token with no `kid` is refused
+unless the verifier was built with `acceptingTokensWithoutKeyIdentifier: true`, which tries every
+ring key of the token's algorithm; that is for signers that predate key IDs.
+
+Use one key for one purpose. A JWS has no context label, so what separates a DPoP proof from a
+request object is the `typ` and the claims, and what separates a JWS key from a `SignedValue` key
+is that they are different keys.
+
+#### ES256, for a counterparty that dictates it
+
+This package adds a 256-bit curve deliberately, in one place. A push provider's provider token is
+a JWT that the provider says must be ES256, signed with a key the provider issues and named by a
+`kid` the provider assigns. Nothing stronger can be chosen, so the choice is between this and a
+second JWS implementation in the consumer.
+
+```swift
+import Foundation
+import SwiftSigning
+import SwiftSigningCrypto
+
+func providerToken(issuedKeyPEM: String, keyIdentifier: String, claims: Data) throws(SigningError) -> String {
+    let signer = try DictatedES256Signer(pemRepresentation: issuedKeyPEM)
+    return try signer.compactJWS(payload: claims, type: nil, key: .dictated(keyIdentifier))
+}
+```
+
+It is fenced the way `PS384` is. It exists only as a compact JWS: `DictatedES256Signer` is not a
+`Signer`, a `SignedValue` that names ES256 has no verifier, and `FileKeyStore` does not store its
+key. No preset policy contains it, and a policy that allows it must give it a date. It is expected
+to be removed when the counterparty accepts something stronger; the exception is recorded in
+`cryptography-inventory.json` and is next reviewed on 2027-06-08. A consumer that uses it needs
+its own inventory entry for the key: a cryptography checker will report the use until it has one.
+
 ### Keeping a private key on disk
 
 ```swift
@@ -159,6 +235,13 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 - **The context is mandatory.** ML-DSA takes the label as its FIPS 204 context string. ES384
   signs `length || label || message`, where `length` is one byte holding the label's length in
   bytes (1 to 255). For the label `a` and the message `b` that is `01 61 62`.
+- **JOSE is mapped, not reinvented, and the header's `alg` decides nothing.** A compact JWS is
+  signed over the bytes RFC 7515 says, with the signature encoding RFC 7518 and RFC 9964 say. The
+  verifier takes its algorithms from the policy and its keys from the ring, and refuses a token
+  whose `alg` and key disagree.
+- **ES256 is named and fenced.** It can be signed and verified only as a compact JWS for a
+  counterparty that dictates it, never as a `SignedValue`; no preset policy contains it; it needs
+  a date; and it has a review date of its own.
 - **A standard's format is the one place without a context label, and it says so.**
   `StandardFormatMLDSAVerifier` verifies what a standard defines, with the context string that
   standard dictates. It takes the standard's name, never a context string, and it is separate
@@ -311,14 +394,18 @@ This is a 0.x release, and the two halves of the package are promised differentl
 - **No ML-DSA-65 signer.** ML-DSA-65 is verify-only.
 - **No ML-DSA-44.** Neither CryptoKit nor swift-crypto has it, so a COSE key with algorithm -48
   cannot be verified here.
-- **One standard format.** `StandardFormatMLDSAVerifier` knows COSE (RFC 9964). JOSE, X.509 and
-  SSH are not mapped.
+- **Two standard formats.** COSE (`StandardFormatMLDSAVerifier`, RFC 9964) and JOSE compact JWS.
+  X.509 and SSH are not mapped. Of JOSE: no JSON serialization, no unprotected header, no detached
+  payload, no `PS384`.
+- **No JWS stand-in in the test kit.** `SwiftSigningTestKit` has no `JWSSigner` or `JWSVerifier`
+  double; a consumer's tests use the real ones, which need `SwiftSigningCrypto`.
 - **Vectors.** The 25 NIST ML-DSA-87 key-generation vectors and a subset of the Wycheproof
   ML-DSA-87 and ML-DSA-65 verify vectors run through the seam on every test run that has ML-DSA;
   the complete Wycheproof files run when the tests are told where the swift-crypto checkout is
   (see below). The same Wycheproof cases, and signatures made with the OpenSSL command line
   without a context string, run through `StandardFormatMLDSAVerifier`. The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
-  against signatures made by OpenSSL and by round trips.
+  against signatures made by OpenSSL and by round trips. The JOSE mapping is checked against
+  tokens made by OpenSSL, the ES256 example of RFC 7515 and the ML-DSA examples of RFC 9964.
 - **Platforms.** The tests have run on macOS only. Nothing has been tested on iOS or visionOS,
   and nothing has been built or tested on Linux.
 - **Documentation.** There is no guide to key rotation and none to writing a conforming `Signer`

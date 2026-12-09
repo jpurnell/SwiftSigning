@@ -52,6 +52,12 @@ public struct StandardFormatMLDSAVerifier: Sendable {
         /// Authentication credentials are COSE keys, so this is also the format of a passkey's
         /// signature.
         public static let cose = Format(description: "COSE", context: Data())
+
+        /// JOSE, as the same RFC defines ML-DSA for it: the signature of a JWS whose `alg` is
+        /// `ML-DSA-87` or `ML-DSA-65` is the FIPS 204 encoding, over the JWS signing input, and
+        /// the context string is empty. ``JWSVerifier`` reads a whole compact JWS; this is the
+        /// raw check for a caller that has already taken one apart.
+        public static let jose = Format(description: "JOSE", context: Data())
     }
 
     /// The ML-DSA parameter sets, strongest first.
@@ -96,7 +102,7 @@ public struct StandardFormatMLDSAVerifier: Sendable {
             self.isValid = isValid
         case .unavailable(let unavailable):
             throw SigningError.algorithmUnavailableOnThisPlatform(unavailable)
-        case .ecdsaP384, .notImplemented:
+        case .ecdsaP384, .ecdsaP256, .notImplemented:
             throw SigningError.algorithmNotImplemented(algorithm)
         }
         self.algorithm = algorithm

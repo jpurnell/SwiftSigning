@@ -72,7 +72,7 @@ public struct FileKeyStore: Sendable {
     ///   - id: The ID of the key the material regenerates.
     /// - Throws: `SigningError.keyMaterial` if the material has the wrong length, a different key
     ///   is already stored under the ID, or the file cannot be written;
-    ///   `SigningError.algorithmNotImplemented` for RSA-PSS.
+    ///   `SigningError.algorithmNotImplemented` for RSA-PSS and for ES256, which have no stored form here.
     public func store(_ material: Data, for id: KeyID) throws(SigningError) {
         try Self.requireLength(of: material, for: id.algorithm)
         try requireDirectory()
@@ -206,7 +206,7 @@ public struct FileKeyStore: Sendable {
         switch algorithm {
         case .mldsa87, .mldsa65: expected = seedByteCount
         case .ecdsaP384SHA384: expected = p384ScalarByteCount
-        case .rsaPSS3072SHA384: throw SigningError.algorithmNotImplemented(algorithm)
+        case .rsaPSS3072SHA384, .ecdsaP256SHA256: throw SigningError.algorithmNotImplemented(algorithm)
         }
         guard material.count == expected else {
             throw SigningError.keyMaterial("the private key has the wrong length for its algorithm")

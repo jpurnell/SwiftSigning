@@ -9,18 +9,19 @@ struct SignatureAlgorithmTests {
         (.mldsa65, "ML-DSA-65"),
         (.ecdsaP384SHA384, "ES384"),
         (.rsaPSS3072SHA384, "PS384"),
+        (.ecdsaP256SHA256, "ES256"),
     ])
     func rawValues(algorithm: SignatureAlgorithm, name: String) {
         #expect(algorithm.rawValue == name)
         #expect(SignatureAlgorithm(rawValue: name) == algorithm)
     }
 
-    @Test("There are exactly four algorithms")
+    @Test("There are exactly five algorithms, and the one a counterparty dictates is last")
     func allCases() {
-        #expect(SignatureAlgorithm.allCases == [.mldsa87, .mldsa65, .ecdsaP384SHA384, .rsaPSS3072SHA384])
+        #expect(SignatureAlgorithm.allCases == [.mldsa87, .mldsa65, .ecdsaP384SHA384, .rsaPSS3072SHA384, .ecdsaP256SHA256])
     }
 
-    @Test("An unknown name is not an algorithm", arguments: ["", "ml-dsa-87", "ES256", "EdDSA", "ML-DSA-44", "none"])
+    @Test("An unknown name is not an algorithm", arguments: ["", "ml-dsa-87", "es256", "ES512", "EdDSA", "ML-DSA-44", "HS384", "none"])
     func unknownName(name: String) {
         #expect(SignatureAlgorithm(rawValue: name) == nil)
     }
@@ -30,6 +31,7 @@ struct SignatureAlgorithmTests {
         (.mldsa65, false),
         (.ecdsaP384SHA384, true),
         (.rsaPSS3072SHA384, true),
+        (.ecdsaP256SHA256, true),
     ])
     func interim(algorithm: SignatureAlgorithm, expected: Bool) {
         #expect(algorithm.isInterim == expected)
@@ -40,13 +42,14 @@ struct SignatureAlgorithmTests {
         (.mldsa65, "mldsa65"),
         (.ecdsaP384SHA384, "es384"),
         (.rsaPSS3072SHA384, "ps384"),
+        (.ecdsaP256SHA256, "es256"),
     ])
     func keyIDPrefix(algorithm: SignatureAlgorithm, prefix: String) {
         #expect(algorithm.keyIDPrefix == prefix)
         #expect(SignatureAlgorithm(keyIDPrefix: prefix) == algorithm)
     }
 
-    @Test("An unknown key ID prefix names no algorithm", arguments: ["", "MLDSA87", "ML-DSA-87", "ed25519", "es256"])
+    @Test("An unknown key ID prefix names no algorithm", arguments: ["", "MLDSA87", "ML-DSA-87", "ed25519", "ES256", "es512"])
     func unknownPrefix(prefix: String) {
         #expect(SignatureAlgorithm(keyIDPrefix: prefix) == nil)
     }
@@ -57,7 +60,7 @@ struct SignatureAlgorithmTests {
         #expect(String(decoding: data, as: UTF8.self) == #"["ML-DSA-87","ES384"]"#)
         #expect(try JSONDecoder().decode([SignatureAlgorithm].self, from: data) == [.mldsa87, .ecdsaP384SHA384])
         #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode([SignatureAlgorithm].self, from: Data(#"["ES256"]"#.utf8))
+            try JSONDecoder().decode([SignatureAlgorithm].self, from: Data(#"["ES512"]"#.utf8))
         }
     }
 }
