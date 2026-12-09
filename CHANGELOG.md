@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 Adds the mapping to JOSE: compact JWS signing and verification. The wire format of a
 `SignedValue` is still format version 1, and a value signed with 0.1.0 or 0.2.0 verifies. The
 Swift API changes in one source-breaking way: `SignatureAlgorithm` and `SigningError` gain cases,
@@ -184,6 +186,7 @@ version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
   vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
 - Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
 
-[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/jpurnell/SwiftSigning/releases/tag/0.1.0

@@ -3,9 +3,11 @@
 One small package to sign and verify through, so that the algorithm, the key and the format
 version are data, and changing any of them is a change in one place.
 
-**Status: 0.2.0.** It adds verification of ML-DSA signatures in a format a standard fixes (COSE,
-and so Web Authentication) and changes nothing that 0.1.0 had. See [Stability](#stability) for
-what is and is not promised before 1.0, and [Known gaps](#known-gaps) for what is not here yet.
+**Status: 0.3.0.** It adds the mapping to JOSE: compact JWS signing and verification for ES384
+and ML-DSA, and ES256 as a fenced exception for a counterparty that dictates it. The `SignedValue`
+wire format is unchanged; `SignatureAlgorithm` and `SigningError` gain cases. See
+[Stability](#stability) for what is and is not promised before 1.0, and [Known gaps](#known-gaps)
+for what is not here yet.
 
 ## Requirements
 
@@ -25,7 +27,7 @@ let package = Package(
     name: "Server",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.2.0"),
+        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.3.0"),
     ],
     targets: [
         .executableTarget(
@@ -290,7 +292,7 @@ mirrors from the root package only, so no library can do this on a consumer's be
        dependencies: [
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               from: "0.2.0",
+               from: "0.3.0",
                traits: ["BackportedMLDSA"]
            ),
        ],
@@ -382,11 +384,20 @@ This is a 0.x release, and the two halves of the package are promised differentl
   with it. A value signed with 0.1.0 is meant to verify with every later version; a change to
   any of these would be a new format version, not an edit to version 1.
 - **The Swift API is not fixed.** Names, signatures and error cases may change before 1.0, and a
-  0.x minor version may break source. SwiftPM's `from: "0.2.0"` accepts every version below
-  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.2.0")`.
+  0.x minor version may break source. SwiftPM's `from: "0.3.0"` accepts every version below
+  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.3.0")`.
 - **0.2.0 is additive.** It adds `StandardFormatMLDSAVerifier` and removes or changes no
   declaration of 0.1.0, so source written against 0.1.0 compiles against it. The wire format is
   the same format version 1.
+- **0.3.0 adds, and breaks source in one way.** It adds the JOSE mapping and removes no
+  declaration. `SignatureAlgorithm` gains `ecdsaP256SHA256` and `SigningError` gains four cases,
+  so an exhaustive `switch` over either stops compiling until it handles them. The `SignedValue`
+  wire format is the same format version 1. One parsing change: an encoded value whose algorithm
+  is `"ES256"` now parses, and still never verifies.
+- **What 0.3.0 fixes on the wire for JOSE.** The header this package writes (`alg`, then `typ`,
+  then `kid` or `jwk`, no whitespace), the canonical JWK forms and the signature encodings are
+  pinned by golden tests and by the standards they come from. What a verifier accepts may get
+  stricter before 1.0; it will not get looser.
 
 ## Known gaps
 
