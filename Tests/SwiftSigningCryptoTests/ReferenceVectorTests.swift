@@ -152,7 +152,7 @@ struct ReferenceVectorTests {
 
     /// Signed values made by this package on the machines their names give, committed so that
     /// each implementation checks what the other made on a different operating system.
-    static let interoperabilityFixtures = ["interop_native_macos27_arm64", "interop_backported_macos15_x86_64"]
+    static let interoperabilityFixtures = ["interop_native_macos27_arm64", "interop_backported_macos15_x86_64", "interop_native_linux_x86_64"]
 
     static let outputVariable = "SWIFTSIGNING_INTEROP_OUTPUT"
     static let outputDirectory = ProcessInfo.processInfo.environment[outputVariable]

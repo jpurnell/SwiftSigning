@@ -24,6 +24,11 @@ version 1, and nothing this package writes changes.
   It is judged after the signature, so it always means a trusted key made the token for another
   purpose, and it carries no text from the token.
 
+### Tested
+- First build and test run on Linux (x86_64, Swift 6.4.3): clean build, all 210 tests pass, including the
+  complete NIST and Wycheproof files. ML-DSA runs natively there. A value signed on Linux is committed as
+  `interop_native_linux_x86_64.json`, and macOS verifies it, as Linux verifies the two made on macOS.
+
 ### Changed (source-breaking)
 - `JWSVerifier.verify(_:policy:now:)` is now `verify(_:expectedType:policy:now:)`, and
   `verifyWithEmbeddedKey(_:policy:now:)` is now `verifyWithEmbeddedKey(_:expectedType:policy:now:)`.

@@ -15,9 +15,8 @@ for what is not here yet.
 
 - Swift 6.2 or later (the manifest's tools version), Swift 6 language mode.
 - macOS 14, iOS 17 or visionOS 1, the platforms the manifest declares.
-- The tests have run on macOS 27 (arm64) and macOS 15 (x86_64) with Swift 6.4.3. iOS and visionOS
-  are declared and have not been tested. The sources are written for Linux as well, and have not
-  been built or tested there.
+- The tests have run on macOS 27 (arm64), macOS 15 (x86_64) and Linux (x86_64, Swift 6.4.3), where
+  all of them pass. iOS and visionOS are declared and have not been tested.
 
 ## Installation
 
@@ -265,7 +264,7 @@ The stand-in "signature" is a checksum anyone can compute. It is for tests only.
 | Where | ML-DSA comes from |
 |---|---|
 | Apple operating systems from 26 | CryptoKit, through swift-crypto's `Crypto` |
-| Linux (by design; not built or tested yet) | swift-crypto's own implementation, in `Crypto` |
+| Linux (built and tested on x86_64) | swift-crypto's own implementation, in `Crypto` |
 | Apple operating systems before 26 | Nothing by default: `MLDSA87Signer` and ML-DSA verification throw `SigningError.algorithmUnavailableOnThisPlatform`. With the `BackportedMLDSA` trait: `_MLDSA87` and `_MLDSA65` in swift-crypto's `CryptoExtras` |
 
 Nothing falls back to ES384, with or without the trait.
@@ -435,8 +434,9 @@ This is a 0.x release, and the two halves of the package are promised differentl
   without a context string, run through `StandardFormatMLDSAVerifier`. The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
   against signatures made by OpenSSL and by round trips. The JOSE mapping is checked against
   tokens made by OpenSSL, the ES256 example of RFC 7515 and the ML-DSA examples of RFC 9964.
-- **Platforms.** The tests have run on macOS only. Nothing has been tested on iOS or visionOS,
-  and nothing has been built or tested on Linux.
+- **Platforms.** The tests have run on macOS and on Linux x86_64 (all 210 pass, with the complete
+  NIST and Wycheproof files, and a value signed on Linux is a committed fixture that macOS
+  verifies). Nothing has been tested on iOS or visionOS, or on Linux arm64.
 - **Documentation.** There is no guide to key rotation and none to writing a conforming `Signer`
   or `Verifier`; the DocC catalogues are reference pages and one article on the backport.
 - **Key storage.** `FileKeyStore` does not encrypt. There is no Keychain store.
