@@ -76,7 +76,7 @@ struct DictatedES256Tests {
         for policy in [VerificationPolicy.postQuantumOnly, .postQuantum(acceptingES384Through: Support.now)] {
             #expect(!policy.allowed.contains(.ecdsaP256SHA256))
             #expect(throws: SigningError.algorithmNotAllowed(.ecdsaP256SHA256)) {
-                try Self.verifier().verify(token, policy: policy, now: Support.now)
+                try Self.verifier().verify(token, expectedType: JOSESupport.expected(token), policy: policy, now: Support.now)
             }
         }
     }
@@ -97,9 +97,9 @@ struct DictatedES256Tests {
         let token = try Self.token()
         let policy = try JOSESupport.es256Policy()
         let lastSecond = JOSESupport.es256ReviewDate.addingTimeInterval(86_399)
-        #expect(throws: Never.self) { try Self.verifier().verify(token, policy: policy, now: lastSecond) }
+        #expect(throws: Never.self) { try Self.verifier().verify(token, expectedType: JOSESupport.expected(token), policy: policy, now: lastSecond) }
         #expect(throws: SigningError.interimAlgorithmExpired(.ecdsaP256SHA256)) {
-            try Self.verifier().verify(token, policy: policy, now: lastSecond.addingTimeInterval(1))
+            try Self.verifier().verify(token, expectedType: JOSESupport.expected(token), policy: policy, now: lastSecond.addingTimeInterval(1))
         }
     }
 
@@ -143,15 +143,15 @@ struct DictatedES256Tests {
         let verifier = try JWSVerifier(keyRing: KeyRing([p256.publicKey, p384.publicKey]))
 
         let es256NamingP384 = try JOSESupport.token(header: #"{"alg":"ES256","kid":"\#(p384.keyID.rawValue)"}"#, signer: p256)
-        #expect(throws: SigningError.algorithmKeyMismatch) { try verifier.verify(es256NamingP384, policy: policy, now: Support.now) }
+        #expect(throws: SigningError.algorithmKeyMismatch) { try verifier.verify(es256NamingP384, expectedType: JOSESupport.expected(es256NamingP384), policy: policy, now: Support.now) }
         let es384NamingP256 = try JOSESupport.token(header: #"{"alg":"ES384","kid":"\#(p256.keyID.rawValue)"}"#, signer: p384)
-        #expect(throws: SigningError.algorithmKeyMismatch) { try verifier.verify(es384NamingP256, policy: policy, now: Support.now) }
+        #expect(throws: SigningError.algorithmKeyMismatch) { try verifier.verify(es384NamingP256, expectedType: JOSESupport.expected(es384NamingP256), policy: policy, now: Support.now) }
 
         // The right kid with the other curve's signature: 96 bytes where 64 belong, and the reverse.
         let es256WithP384Signature = try JOSESupport.token(header: #"{"alg":"ES256","kid":"\#(p256.keyID.rawValue)"}"#, signer: p384)
-        #expect(throws: SigningError.invalidSignature) { try verifier.verify(es256WithP384Signature, policy: policy, now: Support.now) }
+        #expect(throws: SigningError.invalidSignature) { try verifier.verify(es256WithP384Signature, expectedType: JOSESupport.expected(es256WithP384Signature), policy: policy, now: Support.now) }
         let es384WithP256Signature = try JOSESupport.token(header: #"{"alg":"ES384","kid":"\#(p384.keyID.rawValue)"}"#, signer: p256)
-        #expect(throws: SigningError.invalidSignature) { try verifier.verify(es384WithP256Signature, policy: policy, now: Support.now) }
+        #expect(throws: SigningError.invalidSignature) { try verifier.verify(es384WithP256Signature, expectedType: JOSESupport.expected(es384WithP256Signature), policy: policy, now: Support.now) }
     }
 
     // MARK: The signature
@@ -162,7 +162,7 @@ struct DictatedES256Tests {
         let real = try JOSESupport.signature(of: token)
         let resized = count <= real.count ? Data(real.prefix(count)) : real + Data(repeating: 0, count: count - real.count)
         #expect(throws: SigningError.invalidSignature) {
-            try Self.verifier().verify(JOSESupport.replacingSignature(of: token, with: resized),
+            try Self.verifier().verify(JOSESupport.replacingSignature(of: token, with: resized), expectedType: JOSESupport.expected(JOSESupport.replacingSignature(of: token, with: resized)),
                                        policy: try JOSESupport.es256Policy(), now: Support.now)
         }
     }
@@ -174,7 +174,7 @@ struct DictatedES256Tests {
         let verifier = try JWSVerifier(keyRing: KeyRing([record]), dictatedKeyIdentifiers: [file.dictatedKeyIdentifier: record.keyID])
         #expect(try JOSESupport.signature(of: file.withDictatedKeyIDButDER).first == 0x30)
         #expect(throws: SigningError.invalidSignature) {
-            try verifier.verify(file.withDictatedKeyIDButDER, policy: try JOSESupport.es256Policy(), now: Support.now)
+            try verifier.verify(file.withDictatedKeyIDButDER, expectedType: JOSESupport.expected(file.withDictatedKeyIDButDER), policy: try JOSESupport.es256Policy(), now: Support.now)
         }
     }
 
@@ -183,7 +183,7 @@ struct DictatedES256Tests {
         let parts = JOSESupport.parts(try Self.token())
         let changed = [parts[0], JOSESupport.segment(#"{"iss":"ATTACKER00","iat":1437179036}"#), parts[2]].joined(separator: ".")
         #expect(throws: SigningError.invalidSignature) {
-            try Self.verifier().verify(changed, policy: try JOSESupport.es256Policy(), now: Support.now)
+            try Self.verifier().verify(changed, expectedType: JOSESupport.expected(changed), policy: try JOSESupport.es256Policy(), now: Support.now)
         }
     }
 }

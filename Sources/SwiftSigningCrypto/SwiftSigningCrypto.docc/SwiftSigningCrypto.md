@@ -104,6 +104,8 @@ See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this i
 - ``JWSKeyIdentification``
 - ``JWSVerifier``
 - ``VerifiedJWS``
+- ``JWSType``
+- ``JWSTypeRequirement``
 - ``JSONWebKey``
 - ``Base64URL``
 - ``DictatedES256Signer``

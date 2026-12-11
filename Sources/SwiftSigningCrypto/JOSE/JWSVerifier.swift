@@ -12,15 +12,16 @@ public struct VerifiedJWS: Sendable, Equatable {
     /// The algorithm the signature was verified with. The policy allowed it.
     public let algorithm: SignatureAlgorithm
 
-    /// The header's `typ`, or `nil`. Check it: it is what tells one kind of token from another
-    /// (`dpop+jwt` from a request object), and a JWS has no context label to do that.
+    /// The header's `typ` as written, or `nil`. The verifier has already checked it against the
+    /// type the caller expected; this is the spelling that matched, so that a caller migrating
+    /// from an earlier type can see which one it was.
     public let type: String?
 
     /// The header's `kid`, or `nil` if it had none.
     public let keyIdentifier: String?
 
     /// The key the signature verified against: from the ring, or from the header for
-    /// ``JWSVerifier/verifyWithEmbeddedKey(_:policy:now:)``.
+    /// ``JWSVerifier/verifyWithEmbeddedKey(_:expectedType:policy:now:)``.
     public let key: JSONWebKey
 }
 
@@ -41,6 +42,10 @@ public struct VerifiedJWS: Sendable, Equatable {
 /// 7. The signature is valid over `ASCII(BASE64URL(header) || '.' || BASE64URL(payload))`: for
 ///    ES384 exactly 96 bytes, R then S, and for ES256 exactly 64 (a DER signature is refused);
 ///    for ML-DSA the FIPS 204 signature under the empty context string.
+/// 8. The token's `typ` is one the caller expected (``JWSTypeRequirement``). A JWS has no
+///    context label, so the type is what tells a DPoP proof from a request object (RFC 8725,
+///    section 3.11). It is judged after the signature, so that `SigningError.unexpectedType`
+///    always means a key this caller trusts made the token, for another purpose.
 ///
 /// So the header's `alg` selects nothing by itself: the policy decides what is accepted, and a
 /// key is used only with its own algorithm (RFC 8725, section 3.1).
@@ -53,9 +58,10 @@ public struct VerifiedJWS: Sendable, Equatable {
 /// let new = try ECDSAP384Signer.generate()
 /// let verifier = try JWSVerifier(keyRing: KeyRing([old.publicKey, new.publicKey]))   // two live keys
 ///
-/// let lastDay = Date(timeIntervalSince1970: 1_798_761_600)                            // 2027-01-01
-/// let token = try new.compactJWS(payload: Data(#"{"iss":"client"}"#.utf8))
-/// let verified = try verifier.verify(token, policy: .postQuantum(acceptingES384Through: lastDay), now: lastDay)
+/// let lastDay = Date(timeIntervalSince1970: 1_812_412_800)                            // 2027-06-08
+/// let token = try new.compactJWS(payload: Data(#"{"iss":"client"}"#.utf8), type: "example+jwt", key: .derivedKeyID)
+/// let verified = try verifier.verify(
+///     token, expectedType: "example+jwt", policy: .postQuantum(acceptingES384Through: lastDay), now: lastDay)
 /// print(verified.key.keyID == new.keyID)                                              // true
 /// ```
 public struct JWSVerifier: Sendable {
@@ -118,11 +124,19 @@ public struct JWSVerifier: Sendable {
     ///
     /// - Parameters:
     ///   - token: The compact serialization.
+    ///   - expectedType: The `typ` the token must carry, or ``JWSTypeRequirement/untyped``.
+    ///     There is no value for "any".
     ///   - policy: The algorithms the caller accepts and their removal dates.
     ///   - now: The time at which removal dates are judged. This package never reads a clock.
     /// - Returns: The payload and what the header said.
-    /// - Throws: `SigningError` naming the first check that failed.
-    public func verify(_ token: String, policy: VerificationPolicy, now: Date) throws(SigningError) -> VerifiedJWS {
+    /// - Throws: `SigningError` naming the first check that failed; `SigningError.unexpectedType`
+    ///   if everything else passed and the type is not the expected one.
+    public func verify(
+        _ token: String,
+        expectedType: JWSTypeRequirement,
+        policy: VerificationPolicy,
+        now: Date
+    ) throws(SigningError) -> VerifiedJWS {
         let parts = try Parts(token)
         try policy.check(parts.header.algorithm, now: now)
         let candidates = try candidateKeys(for: parts.header)
@@ -130,6 +144,7 @@ public struct JWSVerifier: Sendable {
             guard let record = keyRing.record(for: id), let key = keys[id] else { throw SigningError.unknownKey(id) }
             guard record.algorithm == parts.header.algorithm else { throw SigningError.algorithmKeyMismatch }
             if try Self.isValid(parts, key: key) {
+                try parts.requireType(expectedType)
                 return try parts.verified(by: record)
             }
         }
@@ -146,22 +161,25 @@ public struct JWSVerifier: Sendable {
     ///
     /// - Parameters:
     ///   - token: The compact serialization.
+    ///   - expectedType: The `typ` the token must carry, such as `"dpop+jwt"`.
     ///   - policy: The algorithms the caller accepts and their removal dates.
     ///   - now: The time at which removal dates are judged.
     /// - Returns: The payload, what the header said, and the key.
     /// - Throws: `SigningError.unknownKeyIdentifier` if the header has no `jwk`;
     ///   `SigningError.keyMaterial(_:)` if it is not a public key, or carries a private one;
-    ///   otherwise as ``verify(_:policy:now:)``.
+    ///   otherwise as ``verify(_:expectedType:policy:now:)``.
     public static func verifyWithEmbeddedKey(
         _ token: String,
+        expectedType: JWSTypeRequirement,
         policy: VerificationPolicy,
         now: Date
     ) throws(SigningError) -> VerifiedJWS {
-        try verifyWithEmbeddedKey(token, policy: policy, now: now, support: .current)
+        try verifyWithEmbeddedKey(token, expectedType: expectedType, policy: policy, now: now, support: .current)
     }
 
     static func verifyWithEmbeddedKey(
         _ token: String,
+        expectedType: JWSTypeRequirement,
         policy: VerificationPolicy,
         now: Date,
         support: PlatformSupport
@@ -173,6 +191,7 @@ public struct JWSVerifier: Sendable {
         guard jwk.algorithm == parts.header.algorithm else { throw SigningError.algorithmKeyMismatch }
         let key = try VerifyingKey.parse(jwk.algorithm, jwk.record.publicKey, support: support)
         guard try isValid(parts, key: key) else { throw SigningError.invalidSignature }
+        try parts.requireType(expectedType)
         return try parts.verified(by: jwk.record)
     }
 
@@ -261,6 +280,10 @@ public struct JWSVerifier: Sendable {
             self.signature = try Base64URL.decode(segments[2])
             self.header = try JOSEHeader(headerBytes)
             self.signingInput = Data((segments[0] + "." + segments[1]).utf8)
+        }
+
+        func requireType(_ expected: JWSTypeRequirement) throws(SigningError) {
+            guard expected.accepts(header.type) else { throw SigningError.unexpectedType }
         }
 
         func verified(by record: PublicKeyRecord) throws(SigningError) -> VerifiedJWS {

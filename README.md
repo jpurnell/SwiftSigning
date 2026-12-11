@@ -3,9 +3,11 @@
 One small package to sign and verify through, so that the algorithm, the key and the format
 version are data, and changing any of them is a change in one place.
 
-**Status: 0.3.0.** It adds the mapping to JOSE: compact JWS signing and verification for ES384
-and ML-DSA, and ES256 as a fenced exception for a counterparty that dictates it. The `SignedValue`
-wire format is unchanged; `SignatureAlgorithm` and `SigningError` gain cases. See
+**Status: 0.4.0.** JWS verification now requires the caller to say what `typ` it expects, so that a
+good signature over another kind of token is refused (RFC 8725, section 3.11). Before it, 0.3.0 added
+the mapping to JOSE: compact JWS signing and verification for ES384 and ML-DSA, and ES256 as a fenced
+exception for a counterparty that dictates it. The `SignedValue` wire format is unchanged;
+`SigningError` gains a case, and the two JWS verify methods gain a parameter. See
 [Stability](#stability) for what is and is not promised before 1.0, and [Known gaps](#known-gaps)
 for what is not here yet.
 
@@ -27,7 +29,7 @@ let package = Package(
     name: "Server",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.3.0"),
+        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.4.0"),
     ],
     targets: [
         .executableTarget(
@@ -133,17 +135,26 @@ let claims = Data(#"{"iss":"client","aud":"https://server.example"}"#.utf8)
 let token = try signer.compactJWS(payload: claims, type: "JWT", key: .derivedKeyID)
 
 // A ring, so that two live keys is the normal case; a policy, so that the header's `alg` decides nothing.
-let lastDay = Date(timeIntervalSince1970: 1_798_761_600)       // 2027-01-01
+let lastDay = Date(timeIntervalSince1970: 1_812_412_800)       // 2027-06-08
 let verifier = try JWSVerifier(keyRing: KeyRing([signer.publicKey]))
-let verified = try verifier.verify(token, policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
-precondition(verified.type == "JWT")                           // the type is the caller's to check
+// The caller says what kind of token it expects. There is no value for "any": a token of another
+// type, with a key this ring holds, is refused with `SigningError.unexpectedType`.
+let verified = try verifier.verify(
+    token, expectedType: "JWT", policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
 print(verified.payload.count)
 
 // A proof of possession carries its own key (a DPoP proof, RFC 9449).
 let proof = try signer.compactJWS(payload: claims, type: "dpop+jwt", key: .embeddedPublicKey)
-let proved = try JWSVerifier.verifyWithEmbeddedKey(proof, policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
+let proved = try JWSVerifier.verifyWithEmbeddedKey(
+    proof, expectedType: "dpop+jwt", policy: .postQuantum(acceptingES384Through: lastDay), now: Date())
 print(proved.key.thumbprint(.sha256))                          // the `jkt` a token is bound to
 ```
+
+`expectedType` is matched the way RFC 7515 section 4.1.9 says: `dpop+jwt`, `DPoP+JWT` and
+`application/dpop+jwt` are the same type, a value with parameters or outside RFC 6838's grammar
+matches nothing, and a token with no `typ` is refused unless the caller passes `.untyped`. A
+migration from an earlier type can pass `JWSTypeRequirement([newType, .jwt], orUntyped: true)`; that
+is a statement that two kinds of token cannot be told apart, and is for one release.
 
 | `alg` | Sign | Verify | Signature |
 |---|---|---|---|
@@ -292,7 +303,7 @@ mirrors from the root package only, so no library can do this on a consumer's be
        dependencies: [
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               from: "0.3.0",
+               from: "0.4.0",
                traits: ["BackportedMLDSA"]
            ),
        ],
@@ -384,8 +395,8 @@ This is a 0.x release, and the two halves of the package are promised differentl
   with it. A value signed with 0.1.0 is meant to verify with every later version; a change to
   any of these would be a new format version, not an edit to version 1.
 - **The Swift API is not fixed.** Names, signatures and error cases may change before 1.0, and a
-  0.x minor version may break source. SwiftPM's `from: "0.3.0"` accepts every version below
-  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.3.0")`.
+  0.x minor version may break source. SwiftPM's `from: "0.4.0"` accepts every version below
+  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.4.0")`.
 - **0.2.0 is additive.** It adds `StandardFormatMLDSAVerifier` and removes or changes no
   declaration of 0.1.0, so source written against 0.1.0 compiles against it. The wire format is
   the same format version 1.
@@ -394,6 +405,13 @@ This is a 0.x release, and the two halves of the package are promised differentl
   so an exhaustive `switch` over either stops compiling until it handles them. The `SignedValue`
   wire format is the same format version 1. One parsing change: an encoded value whose algorithm
   is `"ES256"` now parses, and still never verifies.
+- **0.4.0 breaks source in two ways, on purpose.** `JWSVerifier.verify` and `verifyWithEmbeddedKey`
+  take a required `expectedType:` before `policy:`; the old signatures are removed. A token of
+  another type is refused with the new `SigningError.unexpectedType`, after its signature has
+  verified, so an exhaustive `switch` over `SigningError` needs one more arm. Nothing this package
+  writes changes, and the wire format is still version 1. Matching is RFC 7515 section 4.1.9
+  matching, so a verifier that compared `typ` as a case-sensitive string will now also accept
+  `application/dpop+jwt` and `DPoP+JWT`.
 - **What 0.3.0 fixes on the wire for JOSE.** The header this package writes (`alg`, then `typ`,
   then `kid` or `jwk`, no whitespace), the canonical JWK forms and the signature encodings are
   pinned by golden tests and by the standards they come from. What a verifier accepts may get

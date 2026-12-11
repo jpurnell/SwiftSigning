@@ -68,4 +68,11 @@ public enum SigningError: Error, Sendable, Equatable {
     /// It has no `kid`, or a `kid` that is neither a key ID nor one the verifier was told about,
     /// or no key in its header where the verifier was asked to use that one.
     case unknownKeyIdentifier
+
+    /// The signature verified, and the token's `typ` is not one the caller expected: another
+    /// type, none where one was expected, or one where none was.
+    ///
+    /// A token of another kind, made with a key this caller trusts. The type is not carried: it is
+    /// text the sender chose.
+    case unexpectedType
 }

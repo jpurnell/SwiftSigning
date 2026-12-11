@@ -17,7 +17,7 @@ struct JWSRefusalTests {
         policy: VerificationPolicy = policy,
         now: Date = Support.now
     ) throws {
-        _ = try JOSESupport.verifier(try keys ?? [signer().publicKey]).verify(token, policy: policy, now: now)
+        _ = try JOSESupport.verifier(try keys ?? [signer().publicKey]).verify(token, expectedType: JOSESupport.expected(token), policy: policy, now: now)
     }
 
     static func header(_ members: String) throws -> String {
@@ -350,7 +350,7 @@ struct JWSRefusalTests {
         #expect(over.utf8.count > JWSVerifier.maximumTokenLength)
         #expect(throws: SigningError.malformedJWS) { try Self.verify(over) }
         #expect(throws: SigningError.malformedJWS) {
-            try JWSVerifier.verifyWithEmbeddedKey(over, policy: Self.policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(over, expectedType: JOSESupport.expected(over), policy: Self.policy, now: Support.now)
         }
         #expect(throws: SigningError.malformedJWS) { try Self.verify(String(repeating: "A", count: 1_000_000)) }
     }
@@ -361,7 +361,7 @@ struct JWSRefusalTests {
     func noEmbeddedKey() throws {
         let token = try Self.signer().compactJWS(payload: Data("{}".utf8))
         #expect(throws: SigningError.unknownKeyIdentifier) {
-            try JWSVerifier.verifyWithEmbeddedKey(token, policy: Self.policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(token, expectedType: JOSESupport.expected(token), policy: Self.policy, now: Support.now)
         }
     }
 
@@ -370,10 +370,10 @@ struct JWSRefusalTests {
         let signer = try Self.signer()
         let token = try signer.compactJWS(payload: Data("{}".utf8), type: "dpop+jwt", key: .embeddedPublicKey)
         #expect(throws: SigningError.algorithmNotAllowed(.ecdsaP384SHA384)) {
-            try JWSVerifier.verifyWithEmbeddedKey(token, policy: .postQuantumOnly, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(token, expectedType: JOSESupport.expected(token), policy: .postQuantumOnly, now: Support.now)
         }
         #expect(throws: SigningError.interimAlgorithmExpired(.ecdsaP384SHA384)) {
-            try JWSVerifier.verifyWithEmbeddedKey(token, policy: Self.policy, now: Support.now.addingTimeInterval(Support.secondsPerDay))
+            try JWSVerifier.verifyWithEmbeddedKey(token, expectedType: JOSESupport.expected(token), policy: Self.policy, now: Support.now.addingTimeInterval(Support.secondsPerDay))
         }
 
         // The right key, with a signature by somebody else.
@@ -381,7 +381,7 @@ struct JWSRefusalTests {
         let jwk = try JSONWebKey(signer.publicKey).canonicalJSON
         let forged = try JOSESupport.token(header: "{\"alg\":\"ES384\",\"typ\":\"dpop+jwt\",\"jwk\":\(jwk)}", signer: other)
         #expect(throws: SigningError.invalidSignature) {
-            try JWSVerifier.verifyWithEmbeddedKey(forged, policy: Self.policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(forged, expectedType: JOSESupport.expected(forged), policy: Self.policy, now: Support.now)
         }
 
         // A P-256 key under an ES384 header, and a P-384 key under an ES256 header.
@@ -390,11 +390,11 @@ struct JWSRefusalTests {
         let policy = try JOSESupport.bothCurvesPolicy()
         let mismatched = try JOSESupport.token(header: "{\"alg\":\"ES384\",\"jwk\":\(p256JWK)}", signer: p256)
         #expect(throws: SigningError.algorithmKeyMismatch) {
-            try JWSVerifier.verifyWithEmbeddedKey(mismatched, policy: policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(mismatched, expectedType: JOSESupport.expected(mismatched), policy: policy, now: Support.now)
         }
         let reverse = try JOSESupport.token(header: "{\"alg\":\"ES256\",\"jwk\":\(jwk)}", signer: signer)
         #expect(throws: SigningError.algorithmKeyMismatch) {
-            try JWSVerifier.verifyWithEmbeddedKey(reverse, policy: policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(reverse, expectedType: JOSESupport.expected(reverse), policy: policy, now: Support.now)
         }
     }
 
@@ -405,12 +405,12 @@ struct JWSRefusalTests {
         let withPrivate = String(jwk.dropLast()) + ",\"d\":\"AA\"}"
         let token = try JOSESupport.token(header: "{\"alg\":\"ES384\",\"jwk\":\(withPrivate)}", signer: signer)
         #expect(throws: SigningError.keyMaterial("the JWK carries a private key")) {
-            try JWSVerifier.verifyWithEmbeddedKey(token, policy: Self.policy, now: Support.now)
+            try JWSVerifier.verifyWithEmbeddedKey(token, expectedType: JOSESupport.expected(token), policy: Self.policy, now: Support.now)
         }
         for value in ["\"key\"", "[]", "null", "{}", #"{"kty":"EC","crv":"P-521","x":"AA","y":"AA"}"#] {
             let bad = try JOSESupport.token(header: "{\"alg\":\"ES384\",\"jwk\":\(value)}", signer: signer)
             #expect(throws: SigningError.keyMaterial("not a public key in JWK form"), "jwk \(value)") {
-                try JWSVerifier.verifyWithEmbeddedKey(bad, policy: Self.policy, now: Support.now)
+                try JWSVerifier.verifyWithEmbeddedKey(bad, expectedType: JOSESupport.expected(bad), policy: Self.policy, now: Support.now)
             }
         }
     }

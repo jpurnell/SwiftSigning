@@ -49,7 +49,7 @@ struct JWSSigningTests {
         let signer = try JOSESupport.es384Signer()
         let token = try signer.compactJWS(payload: payload)
         #expect(JOSESupport.parts(token)[1] == Base64URL.encode(payload))
-        let verified = try JOSESupport.verifier([signer.publicKey]).verify(token, policy: Support.bothUntilToday, now: Support.now)
+        let verified = try JOSESupport.verifier([signer.publicKey]).verify(token, expectedType: JOSESupport.expected(token), policy: Support.bothUntilToday, now: Support.now)
         #expect(verified.payload == payload)
         // Byte sequences that are not `Data` are accepted as they are.
         #expect(JOSESupport.parts(try signer.compactJWS(payload: Array(payload)))[1] == Base64URL.encode(payload))
@@ -74,7 +74,7 @@ struct JWSSigningTests {
     func es384RoundTrip() throws {
         let signer = try JOSESupport.es384Signer()
         let token = try signer.compactJWS(payload: Self.payload, type: "JWT", key: .derivedKeyID)
-        let verified = try JOSESupport.verifier([signer.publicKey]).verify(token, policy: Support.bothUntilToday, now: Support.now)
+        let verified = try JOSESupport.verifier([signer.publicKey]).verify(token, expectedType: JOSESupport.expected(token), policy: Support.bothUntilToday, now: Support.now)
         #expect(verified == VerifiedJWS(
             payload: Self.payload, algorithm: .ecdsaP384SHA384, type: "JWT",
             keyIdentifier: signer.keyID.rawValue, key: try JSONWebKey(signer.publicKey)
@@ -85,7 +85,7 @@ struct JWSSigningTests {
     func es384EmbeddedRoundTrip() throws {
         let signer = try ECDSAP384Signer.generate()
         let token = try signer.compactJWS(payload: Self.payload, type: "dpop+jwt", key: .embeddedPublicKey)
-        let verified = try JWSVerifier.verifyWithEmbeddedKey(token, policy: Support.bothUntilToday, now: Support.now)
+        let verified = try JWSVerifier.verifyWithEmbeddedKey(token, expectedType: JOSESupport.expected(token), policy: Support.bothUntilToday, now: Support.now)
         #expect(verified.key.record == signer.publicKey)
         #expect(verified.type == "dpop+jwt")
         #expect(verified.keyIdentifier == nil)
@@ -96,7 +96,7 @@ struct JWSSigningTests {
         let signer = try JOSESupport.es256Signer()
         let token = try signer.compactJWS(payload: Self.payload, type: nil, key: .dictated("ABC123DEFG"))
         let verifier = try JWSVerifier(keyRing: KeyRing([signer.publicKey]), dictatedKeyIdentifiers: ["ABC123DEFG": signer.keyID])
-        let verified = try verifier.verify(token, policy: try JOSESupport.es256Policy(), now: Support.now)
+        let verified = try verifier.verify(token, expectedType: JOSESupport.expected(token), policy: try JOSESupport.es256Policy(), now: Support.now)
         #expect(verified.payload == Self.payload)
         #expect(verified.algorithm == .ecdsaP256SHA256)
     }
@@ -109,11 +109,11 @@ struct JWSSigningTests {
         #expect(try JOSESupport.header(of: token) == #"{"alg":"ML-DSA-87","kid":"mldsa87:\#(Vectors.mldsa87PublicKeyDigestHex)"}"#)
         #expect(try JOSESupport.signature(of: token).count == 4_627)
         let verifier = try JWSKnownAnswerTests.verifier(signer.publicKey, support: support)
-        #expect(try verifier.verify(token, policy: .postQuantumOnly, now: Support.now).payload == Self.payload)
+        #expect(try verifier.verify(token, expectedType: JOSESupport.expected(token), policy: .postQuantumOnly, now: Support.now).payload == Self.payload)
 
         let embedded = try signer.compactJWS(payload: Self.payload, type: "dpop+jwt", key: .embeddedPublicKey)
         #expect(try JOSESupport.header(of: embedded).hasPrefix(#"{"alg":"ML-DSA-87","typ":"dpop+jwt","jwk":{"alg":"ML-DSA-87","kty":"AKP","pub":""#))
-        let verified = try JWSVerifier.verifyWithEmbeddedKey(embedded, policy: .postQuantumOnly, now: Support.now, support: support)
+        let verified = try JWSVerifier.verifyWithEmbeddedKey(embedded, expectedType: JOSESupport.expected(embedded), policy: .postQuantumOnly, now: Support.now, support: support)
         #expect(verified.key.record == signer.publicKey)
         #expect(embedded.utf8.count <= JWSVerifier.maximumTokenLength)
     }
@@ -125,7 +125,7 @@ struct JWSSigningTests {
         let signer = try MLDSA87Signer(seed: Vectors.mldsaSeed, support: pair.signing)
         let token = try signer.compactJWS(payload: Self.payload)
         let verifier = try JWSKnownAnswerTests.verifier(signer.publicKey, support: pair.verifying)
-        #expect(throws: Never.self) { try verifier.verify(token, policy: .postQuantumOnly, now: Support.now) }
+        #expect(throws: Never.self) { try verifier.verify(token, expectedType: JOSESupport.expected(token), policy: .postQuantumOnly, now: Support.now) }
     }
 
     // MARK: Two live keys
@@ -138,14 +138,14 @@ struct JWSSigningTests {
         let newToken = try new.compactJWS(payload: Self.payload)
         let during = try KeyRing([old.publicKey]).adding(new.publicKey)
         let both = try JWSVerifier(keyRing: during)
-        #expect(try both.verify(oldToken, policy: Support.bothUntilToday, now: Support.now).key.record == old.publicKey)
-        #expect(try both.verify(newToken, policy: Support.bothUntilToday, now: Support.now).key.record == new.publicKey)
+        #expect(try both.verify(oldToken, expectedType: JOSESupport.expected(oldToken), policy: Support.bothUntilToday, now: Support.now).key.record == old.publicKey)
+        #expect(try both.verify(newToken, expectedType: JOSESupport.expected(newToken), policy: Support.bothUntilToday, now: Support.now).key.record == new.publicKey)
 
         let after = try JWSVerifier(keyRing: during.removing(old.keyID))
         #expect(throws: SigningError.unknownKey(old.keyID)) {
-            try after.verify(oldToken, policy: Support.bothUntilToday, now: Support.now)
+            try after.verify(oldToken, expectedType: JOSESupport.expected(oldToken), policy: Support.bothUntilToday, now: Support.now)
         }
-        #expect(throws: Never.self) { try after.verify(newToken, policy: Support.bothUntilToday, now: Support.now) }
+        #expect(throws: Never.self) { try after.verify(newToken, expectedType: JOSESupport.expected(newToken), policy: Support.bothUntilToday, now: Support.now) }
     }
 
     @Test("Moving from ES384 to ML-DSA-87 is a second key in the ring and a change of signer",
@@ -156,15 +156,15 @@ struct JWSSigningTests {
         let verifier = try JWSVerifier(keyRing: KeyRing([old.publicKey, new.publicKey]))
         for signer in [old, new] {
             let token = try signer.compactJWS(payload: Self.payload)
-            #expect(try verifier.verify(token, policy: Support.bothUntilToday, now: Support.now).key.record == signer.publicKey)
+            #expect(try verifier.verify(token, expectedType: JOSESupport.expected(token), policy: Support.bothUntilToday, now: Support.now).key.record == signer.publicKey)
         }
         // The day after ES384's removal date only the new key's tokens verify.
         let nextDay = Support.now.addingTimeInterval(Support.secondsPerDay)
         #expect(throws: SigningError.interimAlgorithmExpired(.ecdsaP384SHA384)) {
-            try verifier.verify(try old.compactJWS(payload: Self.payload), policy: Support.bothUntilToday, now: nextDay)
+            try verifier.verify(try old.compactJWS(payload: Self.payload), expectedType: JOSESupport.expected(try old.compactJWS(payload: Self.payload)), policy: Support.bothUntilToday, now: nextDay)
         }
         #expect(throws: Never.self) {
-            try verifier.verify(try new.compactJWS(payload: Self.payload), policy: Support.bothUntilToday, now: nextDay)
+            try verifier.verify(try new.compactJWS(payload: Self.payload), expectedType: JOSESupport.expected(try new.compactJWS(payload: Self.payload)), policy: Support.bothUntilToday, now: nextDay)
         }
     }
 

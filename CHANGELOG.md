@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
+JWS verification now requires the caller to state the `typ` it expects. A JWS has no context
+label, and the signature covers `typ`, so it is the only thing that tells a DPoP proof from a
+request object; a verifier that returned a payload without checking it handed back a payload whose
+purpose was not established (RFC 8725, section 3.11). The `SignedValue` wire format is still format
+version 1, and nothing this package writes changes.
+
+### Added
+- `JWSType`: a media type, compared as RFC 7515 section 4.1.9 says (`application/` is implied,
+  case does not matter; parameters and names outside RFC 6838 section 4.2 never match).
+- `JWSTypeRequirement`: what a verifier accepts. `.exactly(_:)` (also a string literal),
+  `.untyped` for a format with no `typ`, and `init(_:orUntyped:)` for a migration.
+- `SigningError.unexpectedType`: the signature verified and the type is not the expected one.
+  It is judged after the signature, so it always means a trusted key made the token for another
+  purpose, and it carries no text from the token.
+
+### Changed (source-breaking)
+- `JWSVerifier.verify(_:policy:now:)` is now `verify(_:expectedType:policy:now:)`, and
+  `verifyWithEmbeddedKey(_:policy:now:)` is now `verifyWithEmbeddedKey(_:expectedType:policy:now:)`.
+  The old signatures are removed, not deprecated. Pass `expectedType: "<typ>"` for a token that has
+  one and `.untyped` for one that has none. There is no spelling of "any type".
+- `SigningError` gains a case, so an exhaustive `switch` needs one more arm.
+- `VerifiedJWS.type` is the header value as written, already checked.
+- The documentation examples use 2027-06-08 (1_812_412_800) as the last ES384 day instead of
+  2027-01-01, so that they do not start throwing `interimAlgorithmExpired` when copied.
+
 ## [0.3.0] - 2026-12-08
 
 Adds the mapping to JOSE: compact JWS signing and verification. The wire format of a
@@ -186,7 +213,8 @@ version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
   vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
 - Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
 
-[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/jpurnell/SwiftSigning/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/jpurnell/SwiftSigning/releases/tag/0.1.0

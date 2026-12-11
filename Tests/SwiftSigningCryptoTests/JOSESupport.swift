@@ -143,6 +143,15 @@ enum JOSESupport {
         return input + "." + Base64URL.encode(try signer.jwsSignature(over: Data(input.utf8)))
     }
 
+    /// The requirement that accepts exactly the `typ` this token's own header carries, and `.untyped`
+    /// for one that carries none or whose header cannot be read. For tests of every other refusal,
+    /// so that they keep testing what they were written to test and the type is never the cause.
+    static func expected(_ token: String) -> JWSTypeRequirement {
+        guard let first = parts(token).first, let bytes = try? Base64URL.decode(first),
+              let header = try? JOSEHeader(bytes), let type = header.type else { return .untyped }
+        return .exactly(JWSType(type))
+    }
+
     static func parts(_ token: String) -> [String] {
         token.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
     }
