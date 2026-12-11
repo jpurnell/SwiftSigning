@@ -29,6 +29,9 @@ version 1, and nothing this package writes changes.
   complete NIST and Wycheproof files. ML-DSA runs natively there. A value signed on Linux is committed as
   `interop_native_linux_x86_64.json`, and macOS verifies it, as Linux verifies the two made on macOS.
 
+- iOS: all 210 tests pass on the iOS 27.3 simulator (arm64), and the package builds for a device. visionOS:
+  the package and its tests build for the simulator; no visionOS runtime was installed, so they were not run.
+
 ### Changed (source-breaking)
 - `JWSVerifier.verify(_:policy:now:)` is now `verify(_:expectedType:policy:now:)`, and
   `verifyWithEmbeddedKey(_:policy:now:)` is now `verifyWithEmbeddedKey(_:expectedType:policy:now:)`.
