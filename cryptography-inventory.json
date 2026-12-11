@@ -2,6 +2,25 @@
   "version": 1,
   "entries": [
     {
+      "id": "es384-interim",
+      "purpose": "ES384 is the interim classical algorithm beside ML-DSA-87: it signs and verifies SignedValues (with the seam's context framing) and compact JWS (RFC 7518), for verifiers and counterparties that cannot yet verify ML-DSA. A policy that allows it must give it a removal date.",
+      "algorithm": "ES384: ECDSA over P-384 with SHA-384 (P384.Signing)",
+      "location": "No key is stored by this package unless a consumer uses FileKeyStore, which holds one owner-only file per private key (a 48-byte scalar). Where a consumer keeps its keys is in the consumer's own inventory.",
+      "verifier": "KeyRingVerifier and JWSVerifier, under a VerificationPolicy that allows ES384 with a removal date; the counterparty for a JWS it consumes.",
+      "dictatedBy": "Not dictated: chosen as the strongest curve that CryptoKit and swift-crypto offer on every platform before ML-DSA is available everywhere. The removal date belongs to the caller's policy; this package sets none and never reads a clock.",
+      "rotation": "Two live keys is the normal case: a KeyRing holds both, and a key is retired by removing its record. The algorithm itself is retired by the policy's removal date.",
+      "owner": "package maintainer",
+      "reviewBy": "2027-06-08",
+      "sourcePatterns": [
+        "Sources/SwiftSigningCrypto/ECDSAP384Signer.swift",
+        "Sources/SwiftSigningCrypto/ES384Framing.swift",
+        "Sources/SwiftSigningCrypto/KeyRingVerifier.swift",
+        "Sources/SwiftSigningCrypto/VerifyingKey.swift",
+        "Sources/SwiftSigningCrypto/JOSE/JWSSigner.swift",
+        "Sources/SwiftSigningCrypto/JOSE/JWSVerifier.swift"
+      ]
+    },
+    {
       "id": "dictated-es256-jws",
       "purpose": "Lets a consumer sign and verify a compact JWS with ES256 where a counterparty fixes the format, accepts only ES256 and issues the key (a push provider's provider token). This package creates and holds no such key; it carries the code path so that consumers do not each write their own.",
       "algorithm": "ES256: ECDSA over P-256 with SHA-256 (P256.Signing), as a compact JWS only",
@@ -27,7 +46,9 @@
       "rotation": "Not applicable.",
       "owner": "package maintainer",
       "reviewBy": "2027-06-08",
-      "sourcePatterns": ["Sources/SwiftSigningCrypto/JOSE/JSONWebKey.swift"]
+      "sourcePatterns": [
+        "Sources/SwiftSigningCrypto/JOSE/JSONWebKey.swift"
+      ]
     }
   ]
 }
