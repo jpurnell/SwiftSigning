@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
+The API is fixed. There is no source change from 0.4.0, which is the last release that breaks source in the
+verification path. What 1.0.0 adds is the promise: see Stability in the README for exactly what is fixed for
+1.x, which is the wire formats, what this package writes for JOSE and COSE, the Swift API of the four products,
+the `BackportedMLDSA` trait name, that a verifier does not get looser, and that `maximumTokenLength` is a floor.
+
+### Added
+- Stability, rewritten for 1.x, including the statement that ES384 and ES256 are interim: no end date here, a
+  maintainer review on 2027-06-08, neither removed within 1.x.
+- The ES384 entry in `cryptography-inventory.json`, beside ES256 and the thumbprint.
+- Tested: Linux x86_64, and the iOS and visionOS 27.3 simulators; see 0.4.0.
+
+### Not in 1.0.0
+- A guide to conforming to `Signer` and `Verifier`, and the RFC 6979 / NIST P-384 vectors. Both are additive.
+
 ## [0.4.0] - 2026-12-11
 
 JWS verification now requires the caller to state the `typ` it expects. A JWS has no context
@@ -224,7 +240,8 @@ version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
   vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
 - Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
 
-[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/jpurnell/SwiftSigning/compare/0.4.0...1.0.0
 [0.4.0]: https://github.com/jpurnell/SwiftSigning/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/jpurnell/SwiftSigning/compare/0.1.0...0.2.0

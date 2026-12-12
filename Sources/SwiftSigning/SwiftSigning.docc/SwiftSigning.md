@@ -21,9 +21,9 @@ What the seam fixes by construction:
 
 ### Stability
 
-An encoded ``SignedValue`` is format version 1 and is pinned byte for byte by golden tests; a
-change to it would be a new format version. The Swift API is not yet fixed and may change before
-1.0.
+From 1.0.0 the Swift API of this module is fixed for 1.x, and an encoded ``SignedValue`` is format version 1,
+pinned byte for byte by golden tests. ``SignatureAlgorithm`` and ``SigningError`` may gain cases in a minor
+release: write `@unknown default`. The README has the full statement.
 
 See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this implements.
 

@@ -3,13 +3,11 @@
 One small package to sign and verify through, so that the algorithm, the key and the format
 version are data, and changing any of them is a change in one place.
 
-**Status: 0.4.0.** JWS verification now requires the caller to say what `typ` it expects, so that a
-good signature over another kind of token is refused (RFC 8725, section 3.11). Before it, 0.3.0 added
-the mapping to JOSE: compact JWS signing and verification for ES384 and ML-DSA, and ES256 as a fenced
-exception for a counterparty that dictates it. The `SignedValue` wire format is unchanged;
-`SigningError` gains a case, and the two JWS verify methods gain a parameter. See
-[Stability](#stability) for what is and is not promised before 1.0, and [Known gaps](#known-gaps)
-for what is not here yet.
+**Status: 1.0.0.** The Swift API, the wire formats and the stored key forms are fixed for 1.x; see
+[Stability](#stability) for exactly what that covers, and [Known gaps](#known-gaps) for what is not here.
+JWS verification requires the caller to say what `typ` it expects, so that a good signature over another
+kind of token is refused (RFC 8725, section 3.11). Coming from 0.3.0, see the changelog for 0.4.0: it
+removes two signatures and adds a `SigningError` case.
 
 ## Requirements
 
@@ -29,7 +27,7 @@ let package = Package(
     name: "Server",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "0.4.0"),
+        .package(url: "https://github.com/jpurnell/SwiftSigning.git", from: "1.0.0"),
     ],
     targets: [
         .executableTarget(
@@ -303,7 +301,7 @@ mirrors from the root package only, so no library can do this on a consumer's be
        dependencies: [
            .package(
                url: "https://github.com/jpurnell/SwiftSigning.git",
-               from: "0.4.0",
+               from: "1.0.0",
                traits: ["BackportedMLDSA"]
            ),
        ],
@@ -386,36 +384,48 @@ the dependency on SwiftSigning would go in a local package that the app depends 
 
 ## Stability
 
-This is a 0.x release, and the two halves of the package are promised differently.
+From 1.0.0 this package follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
-- **The wire format is fixed.** An encoded `SignedValue` is format version 1: canonical JSON with
-  the members `algorithm`, `keyID`, `signature` and `version`, pinned byte for byte by golden
-  tests. Key IDs (the algorithm prefix and the SHA-384 digest of the encoded public key), the
-  ES384 framing and the stored key forms (32-byte ML-DSA seed, 48-byte P-384 scalar) are fixed
-  with it. A value signed with 0.1.0 is meant to verify with every later version; a change to
-  any of these would be a new format version, not an edit to version 1.
-- **The Swift API is not fixed.** Names, signatures and error cases may change before 1.0, and a
-  0.x minor version may break source. SwiftPM's `from: "0.4.0"` accepts every version below
-  1.0.0; a consumer that wants patch releases only writes `.upToNextMinor(from: "0.4.0")`.
-- **0.2.0 is additive.** It adds `StandardFormatMLDSAVerifier` and removes or changes no
-  declaration of 0.1.0, so source written against 0.1.0 compiles against it. The wire format is
-  the same format version 1.
-- **0.3.0 adds, and breaks source in one way.** It adds the JOSE mapping and removes no
-  declaration. `SignatureAlgorithm` gains `ecdsaP256SHA256` and `SigningError` gains four cases,
-  so an exhaustive `switch` over either stops compiling until it handles them. The `SignedValue`
-  wire format is the same format version 1. One parsing change: an encoded value whose algorithm
-  is `"ES256"` now parses, and still never verifies.
-- **0.4.0 breaks source in two ways, on purpose.** `JWSVerifier.verify` and `verifyWithEmbeddedKey`
-  take a required `expectedType:` before `policy:`; the old signatures are removed. A token of
-  another type is refused with the new `SigningError.unexpectedType`, after its signature has
-  verified, so an exhaustive `switch` over `SigningError` needs one more arm. Nothing this package
-  writes changes, and the wire format is still version 1. Matching is RFC 7515 section 4.1.9
-  matching, so a verifier that compared `typ` as a case-sensitive string will now also accept
-  `application/dpop+jwt` and `DPoP+JWT`.
-- **What 0.3.0 fixes on the wire for JOSE.** The header this package writes (`alg`, then `typ`,
-  then `kid` or `jwk`, no whitespace), the canonical JWK forms and the signature encodings are
-  pinned by golden tests and by the standards they come from. What a verifier accepts may get
-  stricter before 1.0; it will not get looser.
+**Fixed for all of 1.x.** Changing any of these is 2.0, or a new format version for the encodings:
+
+- **The wire formats.** An encoded `SignedValue` is format version 1: canonical JSON with the members
+  `algorithm`, `keyID`, `signature` and `version`, pinned byte for byte by golden tests. Key IDs (the
+  algorithm prefix and the SHA-384 digest of the encoded public key), the ES384 framing, and the stored key
+  forms (32-byte ML-DSA seed, 48-byte P-384 scalar) are fixed with it. A value signed with 0.1.0 verifies.
+- **What this package writes for the standards.** The JOSE header (`alg`, then `typ`, then `kid` or `jwk`, no
+  whitespace), the canonical JWK forms, the signature encodings (ES384 96 bytes and ES256 64 bytes, R then S;
+  ML-DSA as FIPS 204 under the empty context string), and the empty context string of `StandardFormatMLDSAVerifier`'s
+  COSE format.
+- **The Swift API of the four products** (`SwiftSigning`, `SwiftSigningCrypto`, `SwiftSigningFileKeys`,
+  `SwiftSigningTestKit`): the name, signature and conformances of every public declaration at the 1.0.0 tag.
+  Nothing on that list is removed or changed in 1.x. A release checks this with
+  `swift package diagnose-api-breaking-changes 1.0.0`, which also reports a new case of `SignatureAlgorithm`
+  or `SigningError` as breaking; those two are allowed to grow (below), and anything else it reports is a defect.
+- **The `BackportedMLDSA` trait name.** A trait is part of the manifest's interface.
+- **A verifier does not get looser.** A token or value refused in 1.0.0 is refused in every 1.x. A minor
+  release may refuse more, only to close a vulnerability, and will say so in the changelog.
+- **`JWSVerifier.maximumTokenLength` is a floor.** It may be raised; it will not be lowered.
+
+**May change in a minor release.** `SignatureAlgorithm` and `SigningError` are not frozen, and a minor release
+may add a case to either. Write `@unknown default` in a `switch` over them: a consumer that lists every case
+and ends with it compiles without a warning today, and a case added later is then a warning, not an error. A
+`switch` without it stops compiling when a case is added. New types, methods and parameters with defaults are
+also additive.
+
+**ES384 and ES256 are interim algorithms.** This package sets no end date for either: the caller's
+`VerificationPolicy` does. The maintainer's review of both is on 2027-06-08, recorded in
+`cryptography-inventory.json`, and consumers in this stack end ES384 verification after that day (refused from
+2027-06-09). The 1.x line keeps both: `SignatureAlgorithm.ecdsaP384SHA384` and `.ecdsaP256SHA256`,
+`ECDSAP384Signer` and `DictatedES256Signer` are not removed within 1.x. The review may deprecate them in a 1.x
+minor; removal would be 2.0. ES256 stays a fenced exception: JOSE only, not a `Signer`, no preset policy, and a
+policy that allows it must give it a date.
+
+**`PS384` is named only.** There is no signer and no verifier, and `SigningError.algorithmNotImplemented`
+says so. A verifier would be an addition.
+
+**Where this was tested.** macOS 27 (arm64) and macOS 15 (x86_64), Linux x86_64, and the iOS and visionOS 27.3
+simulators. Not run: iOS and visionOS before 26, Linux arm64, and the declared minimums (macOS 14, iOS 17,
+visionOS 1) other than macOS 15.
 
 ## Known gaps
 
