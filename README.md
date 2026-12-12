@@ -3,7 +3,7 @@
 One small package to sign and verify through, so that the algorithm, the key and the format
 version are data, and changing any of them is a change in one place.
 
-**Status: 1.0.0.** The Swift API, the wire formats and the stored key forms are fixed for 1.x; see
+**Status: 1.1.0.** The Swift API, the wire formats and the stored key forms are fixed for 1.x; see
 [Stability](#stability) for exactly what that covers, and [Known gaps](#known-gaps) for what is not here.
 JWS verification requires the caller to say what `typ` it expects, so that a good signature over another
 kind of token is refused (RFC 8725, section 3.11). Coming from 0.3.0, see the changelog for 0.4.0: it
@@ -442,16 +442,23 @@ visionOS 1) other than macOS 15.
   ML-DSA-87 and ML-DSA-65 verify vectors run through the seam on every test run that has ML-DSA;
   the complete Wycheproof files run when the tests are told where the swift-crypto checkout is
   (see below). The same Wycheproof cases, and signatures made with the OpenSSL command line
-  without a context string, run through `StandardFormatMLDSAVerifier`. The RFC 6979 / NIST P-384 ECDSA vectors have not been added: ES384 is checked
-  against signatures made by OpenSSL and by round trips. The JOSE mapping is checked against
+  without a context string, run through `StandardFormatMLDSAVerifier`. ES384 has RFC 6979 appendix A.2.6
+  (the P-384 key, and the deterministic signatures of SHA-384 over "sample" and "test") and a 37-case subset
+  of Wycheproof's 270-case `ecdsa_secp384r1_sha384_p1363_test.json` (complete when the tests are pointed at the
+  checkout). They pin that the RFC private scalar gives the RFC public key and the derived key ID, that the
+  RFC `(r, s)` as 96 bytes R then S verifies and any one-bit change refuses it, and that the 96-byte parse and
+  the primitive refuse a wrong length, a zero and an out-of-range `r` or `s`. They do not compare signature
+  bytes (the signer is randomized), and they are checked at the key, not through `KeyRingVerifier`: the seam
+  signs a context-framed message, which an RFC pair is not. ES384 through the verifier is checked against
+  signatures made by OpenSSL and by round trips. The JOSE mapping is checked against
   tokens made by OpenSSL, the ES256 example of RFC 7515 and the ML-DSA examples of RFC 9964.
-- **Platforms.** The tests have run on macOS and on Linux x86_64 (all 210 pass, with the complete
-  NIST and Wycheproof files, and a value signed on Linux is a committed fixture that macOS
-  verifies), and on the iOS and visionOS 27.3 simulators (all 210 on each). Nothing has been run on iOS or
+- **Platforms.** All 218 tests of 1.1.0 pass on macOS 27 (arm64), on Linux x86_64 (also with the complete
+  NIST and Wycheproof files, the ECDSA P-384 file included, and a value signed on Linux is a committed
+  fixture that macOS verifies), and on the iOS and visionOS 27.3 simulators. Nothing has been run on iOS or
   visionOS before 26, or on Linux arm64.
-- **Documentation.** There is a guide to key and algorithm rotation (`SigningAndRotationGuide`, in the
-  `SwiftSigningCrypto` catalogue) and one on the backport. There is none to writing a conforming
-  `Signer` or `Verifier`.
+- **Documentation.** There are guides to key and algorithm rotation (`SigningAndRotationGuide`), to
+  writing a conforming `Signer` or `Verifier` (`SigningConformanceGuide`), both in the `SwiftSigningCrypto`
+  catalogue, and one on the backport.
 - **Key storage.** `FileKeyStore` does not encrypt. There is no Keychain store.
 
 ## Building and testing
@@ -479,6 +486,9 @@ here. The script points the tests at them; for a default run:
 ```bash
 SWIFTSIGNING_VECTOR_DIRECTORY="$PWD/.build/checkouts/swift-crypto/Tests/CryptoExtrasVectors" swift test
 ```
+
+The complete ECDSA file is in the sibling `Tests/Test Vectors` directory of the same checkout; the tests find it
+from the same variable.
 
 After cloning, run `./scripts/bootstrap.sh` once to enable the commit hooks.
 

@@ -7,6 +7,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
+Documentation and tests. No public API change: `swift package diagnose-api-breaking-changes 1.0.0` is clean.
+
+### Added
+- `SigningConformanceGuide`, a DocC article on writing a conforming `Signer` or `Verifier` (for a key in a
+  Keychain or an HSM, or a verifier with another policy): what a signer must put in a value, how each algorithm
+  binds the context (ES384 `len(label) || label || message`, ML-DSA the FIPS 204 context string), the order a verifier
+  checks in (`KeyRing.selectKey(for:policy:now:)`, then the signature), that the value's algorithm selects a key and never
+  widens the policy, the errors, no clock, no fallback, `Sendable`, and how to test a conformer so that the test can
+  fail. Two conformers in it are run by the documentation build.
+- The RFC 6979 appendix A.2.6 (NIST P-384) vectors: the private scalar gives the RFC public key and the derived
+  key ID, and the RFC `(r, s)` as 96 bytes R then S verifies for SHA-384 of "sample" and "test", and any one-bit
+  change in r, s or the message, or swapping r and s, refuses it. Constants were extracted from the RFC text and checked
+  with the OpenSSL command line.
+- A 37-case subset of Wycheproof's `ecdsa_secp384r1_sha384_p1363_test.json` (270 cases), bundled, with the complete
+  file run when `SWIFTSIGNING_VECTOR_DIRECTORY` is set; it pins the 96-byte parse and the primitive against a wrong
+  length, zero and out-of-range `r` and `s`.
+- Eight tests (218 in all).
+
+### Changed
+- `KeyRingVerifier`'s 96-byte signature reader is `internal`, not `private`, so the tests can run the vectors through
+  the rule the verifier applies. No public declaration changed.
+
+### What the vectors do not prove
+- Signature bytes are not compared: the signer is randomized. And an RFC `(message, signature)` pair cannot go through
+  `KeyRingVerifier`, which verifies a context-framed message, so those vectors are checked at the key with the same
+  parse and primitive. ES384 through the verifier is still checked by OpenSSL-made signatures and round trips.
+
 ## [1.0.0] - 2026-12-11
 
 The API is fixed. There is no source change from 0.4.0, which is the last release that breaks source in the
@@ -240,7 +269,8 @@ version. The Swift API is not: it may change before 1.0, in a 0.x minor version.
   vectors, and guides to rotation and to conforming to `Signer` and `Verifier`.
 - Any test run on Linux, iOS or visionOS: the tests have run on macOS 27 (arm64) and macOS 15 (x86_64).
 
-[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/jpurnell/SwiftSigning/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/jpurnell/SwiftSigning/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/jpurnell/SwiftSigning/compare/0.4.0...1.0.0
 [0.4.0]: https://github.com/jpurnell/SwiftSigning/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/jpurnell/SwiftSigning/compare/0.2.0...0.3.0

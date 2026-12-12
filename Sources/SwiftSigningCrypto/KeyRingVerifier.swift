@@ -77,7 +77,12 @@ public struct KeyRingVerifier: Verifier {
     }
 
     /// Reads a raw ES384 signature: exactly 96 bytes, r then s.
-    private static func es384Signature(_ raw: Data) throws(SigningError) -> P384.Signing.ECDSASignature {
+    ///
+    /// Internal, and not private, so that the tests can run the reference vectors through the same
+    /// rule the verifier applies. It checks the length and that the bytes form a signature value;
+    /// a zero or out-of-range r or s is refused here or by the primitive when the signature is
+    /// checked, and the reference vectors pin that the two together never accept one.
+    static func es384Signature(_ raw: Data) throws(SigningError) -> P384.Signing.ECDSASignature {
         guard raw.count == KeySizes.es384Signature else { throw SigningError.invalidSignature }
         do {
             return try P384.Signing.ECDSASignature(rawRepresentation: raw)
