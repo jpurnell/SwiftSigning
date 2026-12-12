@@ -29,8 +29,11 @@ version 1, and nothing this package writes changes.
   complete NIST and Wycheproof files. ML-DSA runs natively there. A value signed on Linux is committed as
   `interop_native_linux_x86_64.json`, and macOS verifies it, as Linux verifies the two made on macOS.
 
-- iOS: all 210 tests pass on the iOS 27.3 simulator (arm64), and the package builds for a device. visionOS:
-  the package and its tests build for the simulator; no visionOS runtime was installed, so they were not run.
+- iOS and visionOS: all 210 tests pass on the iOS 27.3 and the visionOS 27.3 simulators (arm64), and the
+  package builds for an iOS device.
+- `SigningAndRotationGuide`: a DocC article on adding a key beside another, switching the signer, retiring
+  the old key, and moving from ES384 to ML-DSA-87 through the policy. Its code is compiled and run by the
+  quality gate.
 
 ### Changed (source-breaking)
 - `JWSVerifier.verify(_:policy:now:)` is now `verify(_:expectedType:policy:now:)`, and

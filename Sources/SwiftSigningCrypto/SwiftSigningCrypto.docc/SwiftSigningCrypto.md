@@ -83,6 +83,7 @@ See `SwiftSigning-project/plans/proposals/SwiftSigning.md` for the design this i
 
 ### Platforms
 
+- <doc:SigningAndRotationGuide>
 - <doc:BackportedMLDSA>
 
 ### Signing

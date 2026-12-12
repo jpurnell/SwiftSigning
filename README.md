@@ -16,8 +16,7 @@ for what is not here yet.
 - Swift 6.2 or later (the manifest's tools version), Swift 6 language mode.
 - macOS 14, iOS 17 or visionOS 1, the platforms the manifest declares.
 - The tests have run on macOS 27 (arm64), macOS 15 (x86_64) and Linux (x86_64, Swift 6.4.3), where
-  all of them pass. On iOS all of them pass on the 27.3 simulator (arm64); the package and its
-  tests build for the visionOS simulator, and no visionOS runtime was installed to run them. Nothing
+  all of them pass. On iOS and on visionOS all of them pass on the 27.3 simulators (arm64). Nothing
   has run on iOS or visionOS before 26, where ML-DSA needs the `BackportedMLDSA` trait.
 
 ## Installation
@@ -438,10 +437,11 @@ This is a 0.x release, and the two halves of the package are promised differentl
   tokens made by OpenSSL, the ES256 example of RFC 7515 and the ML-DSA examples of RFC 9964.
 - **Platforms.** The tests have run on macOS and on Linux x86_64 (all 210 pass, with the complete
   NIST and Wycheproof files, and a value signed on Linux is a committed fixture that macOS
-  verifies), and on the iOS 27.3 simulator (all 210). The visionOS simulator build, tests included, is
-  clean and the tests were not run. Nothing has been run on iOS or visionOS before 26, or on Linux arm64.
-- **Documentation.** There is no guide to key rotation and none to writing a conforming `Signer`
-  or `Verifier`; the DocC catalogues are reference pages and one article on the backport.
+  verifies), and on the iOS and visionOS 27.3 simulators (all 210 on each). Nothing has been run on iOS or
+  visionOS before 26, or on Linux arm64.
+- **Documentation.** There is a guide to key and algorithm rotation (`SigningAndRotationGuide`, in the
+  `SwiftSigningCrypto` catalogue) and one on the backport. There is none to writing a conforming
+  `Signer` or `Verifier`.
 - **Key storage.** `FileKeyStore` does not encrypt. There is no Keychain store.
 
 ## Building and testing
